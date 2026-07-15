@@ -1,68 +1,67 @@
-# YouTube Downloadash
+# Downloadash
 
-Desktop app for downloading YouTube videos in maximum quality.
-Производство **Студия Круг** · 2026
+Приложение для Windows для скачивания видео в выбранном качестве и формате.
 
----
-
-## Features / Возможности
-
-| | |
-|---|---|
-| 📥 | Download queue — up to 10 videos at once / Очередь до 10 видео |
-| 🎬 | Quality: Best / 1080p / 720p / 480p |
-| 🎞 | Format: MP4/H.264, MP4/H.265, WebM/VP9 |
-| 🍪 | Auto cookie update from browser / Автообновление кук |
-| 🌐 | Chrome, Opera, Firefox, Edge |
-| ⚡ | Auto yt-dlp update on launch / Автообновление yt-dlp |
-| 🔄 | Auto app update / Автообновление приложения |
-| 🛑 | Cancel download / Отмена скачивания |
-| 📊 | Progress bar with speed and ETA |
-| 📋 | Session history / История сессии |
-| 🌍 | RU / EN interface |
-| 🔔 | Windows notification on completion |
-| ✅ | YouTube link validation |
+Производство: Студия Круг · 2026
 
 ---
 
-## Requirements / Требования
+## Поддерживаемые источники
 
-- Windows 10 / 11
-- VPN (required in Russia / обязателен в России)
-- Chrome, Opera, Firefox or Edge logged into YouTube
-
----
-
-## Install / Установка
-
-Download the latest installer from **[Releases](https://github.com/Manrust/youtube-downloadash/releases/latest)**
+- **YouTube**
+- **Vimeo**
+- **VK**
+- **Pinterest**
 
 ---
 
-## How to use / Как пользоваться
+## Возможности
 
-**RU:**
-1. Установить программу
-2. Закрыть браузер полностью (включая трей)
-3. Нажать «Обновить куки»
-4. Включить VPN
-5. Вставить ссылку и нажать «Скачать»
-
-**EN:**
-1. Install the app
-2. Close your browser completely (including system tray)
-3. Click «Update cookies»
-4. Enable VPN
-5. Paste a link and click «Download»
-
----
-
-## Notes / Примечания
-
-> Яндекс Браузер не поддерживается / Yandex Browser is not supported
+- Очередь до 10 видео — скачивание по порядку
+- Выбор качества: Максимальное / 4K / 1080p / 720p / 480p
+- Выбор формата: MP4/H.264, MP4/H.265, WebM/VP9
+- Только аудио: MP3 или M4A
+- Субтитры RU/EN (.srt рядом с видео)
+- Автофолбэк, если выбранный формат недоступен
+- Прогресс-бар с процентами, скоростью и ETA
+- Cookie-авторизация через браузер (Авто / Chrome / Opera / Firefox / Edge)
+- Отмена скачивания, защита от дублей
+- Проверка свободного места на диске
+- История сессии, уведомления Windows по завершении очереди
+- Переключение языка RU / EN
+- Онбординг при первом запуске (6 шагов)
+- Автообновление приложения и yt-dlp
 
 ---
 
-## Producer / Производство
+## Установка
 
-**Студия Круг** · 2026
+1. Скачать последнюю версию: [Releases](https://github.com/Manrust/youtube-downloadash/releases/latest)
+2. Установить `.exe`
+3. При первом запуске откроется онбординг с кратким гайдом
+
+## Использование
+
+1. Закрыть браузер полностью (включая трей)
+2. Нажать «Обновить куки» (если видео приватное или возрастное)
+3. Вставить ссылку на видео с YouTube, Vimeo, VK или Pinterest
+4. Выбрать качество и формат
+5. Нажать «Скачать»
+
+---
+
+## Известные проблемы
+
+| Проблема | Решение |
+|----------|---------|
+| Видео не скачивается | Обновить куки, закрыть браузер полностью включая трей |
+| Качество низкое | Обновить приложение, проверить куки |
+| Формат недоступен | Приложение автоматически переключится на H.264 |
+| Аудио не скачивается | Переустановить приложение (ffmpeg входит в комплект) |
+| Браузер не определяется | Выбрать вручную в дропдауне |
+
+---
+
+## Стек
+
+Electron · Node.js · yt-dlp · ffmpeg
