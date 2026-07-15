@@ -48,7 +48,7 @@ function createWindow() {
       nodeIntegration: true,
       contextIsolation: false
     },
-    title: 'YouTube Downloadash'
+    title: 'Downloadash'
   })
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   mainWindow.setMenu(null)

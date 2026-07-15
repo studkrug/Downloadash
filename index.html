@@ -2,17 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>YouTube Downloadash</title>
+  <title>Downloadash</title>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #1a1a1a;
+      --bg: #000000;
       --card: #242424;
       --border: #2e2e2e;
-      --accent: #F6522E;
-      --text: #f0f0f0;
+      --accent: #EF3E2C;
+      --text: #FDFDFD;
       --text-muted: #6b6b6b;
       --text-sub: #999;
       --radius: 14px;
@@ -33,17 +33,6 @@
       position: relative;
     }
 
-    /* Зерно поверх фона */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 9999;
-      opacity: 0.045;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-    }
-
     /* ─── Шапка ─── */
     .header {
       display: flex;
@@ -52,7 +41,7 @@
       margin-bottom: 24px;
       flex-shrink: 0;
     }
-    .header-icon { width: 160px; height: 160px; object-fit: contain; }
+    .header-icon { width: 92px; height: 92px; object-fit: contain; }
 
     .header-right {
       margin-left: auto;
@@ -61,10 +50,12 @@
       gap: 20px;
     }
     .header-logo-text {
-      height: 110px;
-      width: auto;
-      object-fit: contain;
-      opacity: 0.9;
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+      user-select: none;
     }
     .header-hint {
       font-size: 11px;
@@ -202,7 +193,7 @@
     .queue-status.active   { background: #facc1522; color: #facc15; animation: pulse 1s infinite; }
     .queue-status.done     { background: #4ade8022; color: #4ade80; }
     .queue-item.done-item .queue-input { opacity: 0.45; }
-    .queue-status.error    { background: #F6522E22; color: var(--accent); }
+    .queue-status.error    { background: #EF3E2C22; color: var(--accent); }
     .queue-status.cancelled{ background: var(--border); color: var(--text-muted); }
 
     @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.5 } }
@@ -914,8 +905,8 @@
 
   <!-- Шапка на всю ширину -->
   <div class="header">
-    <img class="header-icon" src="horns.png">
-    <img class="header-logo-text" src="logo-text.png" alt="YouTube Downloadash">
+    <img class="header-icon" src="Logo_downloadash.svg" alt="Downloadash">
+    <div class="header-logo-text">Downloadash</div>
     <div class="header-right">
       <div class="lang-switcher">
         <button class="lang-btn" data-lang="ru">RU</button>
@@ -1069,7 +1060,7 @@
 
   </div><!-- /main-layout -->
 
-  <div id="update-banner" style="display:none;margin-top:12px;padding:12px 18px;background:#F6522E;border-radius:14px;font-size:13px;font-weight:600;color:#fff;text-align:center;cursor:pointer;flex-shrink:0;"></div>
+  <div id="update-banner" style="display:none;margin-top:12px;padding:12px 18px;background:#EF3E2C;border-radius:14px;font-size:13px;font-weight:600;color:#fff;text-align:center;cursor:pointer;flex-shrink:0;"></div>
 
   <!-- Подвал -->
   <div class="footer">
@@ -1085,7 +1076,7 @@
       <!-- Шаг 1: Добро пожаловать -->
       <div class="onboarding-step active" data-step="0">
         <div class="onboarding-icon">👋</div>
-        <div class="onboarding-title">Добро пожаловать в<br><span>YouTube Downloadash</span></div>
+        <div class="onboarding-title">Добро пожаловать в<br><span>Downloadash</span></div>
         <div class="onboarding-desc">
           Скачивайте видео с YouTube в максимальном качестве — прямо на компьютер.
           За пару минут настроим всё что нужно.
@@ -1232,7 +1223,7 @@
         'ob-back':           'Назад',
         'ob-finish':         'Начать использовать ✓',
         'ob-step1-icon':     '👋',
-        'ob-step1-title':    'Добро пожаловать в <span>YouTube Downloadash</span>',
+        'ob-step1-title':    'Добро пожаловать в <span>Downloadash</span>',
         'ob-step1-desc':     'Скачивайте видео с YouTube в максимальном качестве — прямо на компьютер. За пару минут настроим всё что нужно.',
         'ob-step1-tip':      'Поддерживает MP4 и WebM · 480p / 720p / 1080p / 4K · очередь до 10 видео',
         'ob-step2-icon':     '🍪',
@@ -1321,7 +1312,7 @@
         'ob-back':           'Back',
         'ob-finish':         'Start using ✓',
         'ob-step1-icon':     '👋',
-        'ob-step1-title':    'Welcome to <span>YouTube Downloadash</span>',
+        'ob-step1-title':    'Welcome to <span>Downloadash</span>',
         'ob-step1-desc':     'Download YouTube videos in maximum quality — right to your computer. Setup takes just a couple of minutes.',
         'ob-step1-tip':      'Supports MP4 and WebM · 480p / 720p / 1080p / 4K · queue up to 10 videos',
         'ob-step2-icon':     '🍪',
@@ -1397,7 +1388,7 @@
       })
       // Плейсхолдеры полей
       document.querySelectorAll('.queue-input').forEach(inp => {
-        inp.placeholder = lang === 'ru' ? 'Вставьте ссылку на видео YouTube...' : 'Paste YouTube video link...'
+        inp.placeholder = lang === 'ru' ? 'Вставьте ссылку на видео...' : 'Paste video link...'
       })
       // Кнопка подробнее (если не открыта)
       if (!btnDetails.classList.contains('open')) {
@@ -1495,7 +1486,7 @@
       const input = document.createElement('input')
       input.className = 'queue-input'
       input.type = 'text'
-      input.placeholder = lang === 'ru' ? 'Вставьте ссылку на видео YouTube...' : 'Paste YouTube video link...'
+      input.placeholder = lang === 'ru' ? 'Вставьте ссылку на видео...' : 'Paste video link...'
 
       input.addEventListener('input', () => {
         const val = input.value.trim()
@@ -1961,7 +1952,7 @@
           entry.statusEl.className = 'queue-status error'
           entry.statusEl.textContent = '✗'
           // Подсвечиваем поле с ошибкой
-          entry.input.style.borderColor = '#F6522E'
+          entry.input.style.borderColor = '#EF3E2C'
           entry.input.title = lang === 'ru' ? 'Ошибка скачивания' : 'Download error'
         }
         addHistoryItem(name, false)
@@ -1984,16 +1975,16 @@
       }, 5000)
       // Уведомление Windows
       if (Notification.permission === 'granted') {
-        new Notification('YouTube Downloadash', {
+        new Notification('Downloadash', {
           body: lang === 'ru' ? '✓ Все видео скачаны' : '✓ All videos downloaded',
-          icon: 'horns.png'
+          icon: 'Logo_downloadash.svg'
         })
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then(p => {
           if (p === 'granted') {
-            new Notification('YouTube Downloadash', {
+            new Notification('Downloadash', {
               body: lang === 'ru' ? '✓ Все видео скачаны' : '✓ All videos downloaded',
-              icon: 'horns.png'
+              icon: 'Logo_downloadash.svg'
             })
           }
         })
@@ -2018,7 +2009,7 @@
 
     ipcRenderer.on('queue-error', (e, reason) => {
       if (reason === 'invalid_url') {
-        status.textContent = lang === 'ru' ? '✗ Вставьте ссылку YouTube' : '✗ Please paste a YouTube link'
+        status.textContent = lang === 'ru' ? '✗ Ссылка не поддерживается' : '✗ Unsupported link'
         setTips('error')
       } else if (reason && reason.startsWith('low_disk:')) {
         const gb = reason.split(':')[1]

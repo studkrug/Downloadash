@@ -12,7 +12,11 @@
       "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://vimeo.com/76979871\")",
       "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://www.pinterest.com/pin/10203605264/\")",
       "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://vk.com/video-22822305_456242893\")",
-      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'feat: multi-source support \\(Vimeo/VK/Pinterest\\) + domain-aware yt-dlp args *)"
+      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'feat: multi-source support \\(Vimeo/VK/Pinterest\\) + domain-aware yt-dlp args *)",
+      "Bash(node serve.js)",
+      "mcp__visualize__read_me",
+      "Bash(timeout 12 node_modules/electron/dist/electron.exe .)",
+      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'design: rebrand to Downloadash — black bg, EF3E2C accent, SVG logo *)"
     ]
   }
 }

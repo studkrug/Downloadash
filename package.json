@@ -1,7 +1,7 @@
 {
-  "name": "yt-downloader",
+  "name": "downloadash",
   "version": "1.0.5",
-  "description": "YouTube Video Downloader",
+  "description": "Video Downloader — YouTube, Vimeo, VK, Pinterest",
   "author": "Manrust",
   "main": "main.js",
   "scripts": {
@@ -12,7 +12,7 @@
   },
   "build": {
     "appId": "com.downloadash.app",
-    "productName": "YouTube Downloadash",
+    "productName": "Downloadash",
     "publish": {
       "provider": "github",
       "owner": "Manrust",
@@ -33,8 +33,7 @@
       "download-args.js",
       "index.html",
       "icon.ico",
-      "horns.png",
-      "logo-text.png",
+      "Logo_downloadash.svg",
       "arrow-path.png",
       "bin/**",
       "node_modules/**"
