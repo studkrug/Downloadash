@@ -43,6 +43,22 @@
     }
     .header-icon { width: 92px; height: 92px; object-fit: contain; }
 
+    /* Лаконичный ряд иконок поддерживаемых платформ */
+    .platform-icons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: 4px;
+      align-self: center;
+      opacity: 0.6;
+    }
+    .platform-icons img {
+      height: 18px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
     .header-right {
       margin-left: auto;
       display: flex;
@@ -912,8 +928,14 @@
 
   <!-- Шапка на всю ширину -->
   <div class="header">
-    <img class="header-icon" src="Logo_downloadash.svg" alt="Downloadash">
+    <img class="header-icon" src="header_logo.png" alt="Downloadash">
     <div class="header-logo-text">Downloadash</div>
+    <div class="platform-icons" title="YouTube · Vimeo · VK · Pinterest">
+      <img src="youtube_white.png" alt="YouTube">
+      <img src="vimeo_white.png" alt="Vimeo">
+      <img src="vk_white.png" alt="VK">
+      <img src="pinterest_white.png" alt="Pinterest">
+    </div>
     <div class="header-right">
       <div class="lang-switcher">
         <button class="lang-btn" data-lang="ru">RU</button>
@@ -2137,9 +2159,11 @@
         // Первый шаг — только кнопка Далее по центру
         nav.classList.add('first-step')
         btnBack.style.display = 'none'
+        btnBack.disabled = true
       } else {
         nav.classList.remove('first-step')
         btnBack.style.display = ''
+        btnBack.disabled = false
       }
 
       if (lang === 'en') {
