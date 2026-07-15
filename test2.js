@@ -1,0 +1,1 @@
+const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{const w=new BrowserWindow({webPreferences:{nodeIntegration:true,contextIsolation:false}});w.loadFile('index.html')})

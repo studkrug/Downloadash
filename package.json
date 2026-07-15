@@ -1,0 +1,55 @@
+{
+  "name": "yt-downloader",
+  "version": "1.0.5",
+  "description": "YouTube Video Downloader",
+  "author": "Manrust",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder",
+    "publish": "electron-builder --publish always",
+    "version:patch": "node -e \"const p=require('./package.json');const v=p.version.split('.');v[2]=parseInt(v[2])+1;p.version=v.join('.');require('fs').writeFileSync('./package.json',JSON.stringify(p,null,2));console.log('Version:',p.version)\""
+  },
+  "build": {
+    "appId": "com.downloadash.app",
+    "productName": "YouTube Downloadash",
+    "publish": {
+      "provider": "github",
+      "owner": "Manrust",
+      "repo": "youtube-downloadash"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "icon.ico",
+      "horns.png",
+      "logo-text.png",
+      "arrow-path.png",
+      "bin/**",
+      "node_modules/**"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^36.9.5",
+    "electron-builder": "^26.0.0"
+  }
+}

@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Large binaries (yt-dlp/ffmpeg/deno — downloaded/updated separately)
+*.exe
+bin/
+
+# Cookies & runtime data
+youtube-cookies.txt
+*.log
+settings.json
