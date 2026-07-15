@@ -52,7 +52,8 @@
     .header-logo-text {
       font-size: 40px;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
       color: var(--text);
       line-height: 1;
       user-select: none;
@@ -144,6 +145,12 @@
       text-transform: uppercase;
       color: var(--text-muted);
       margin-bottom: 8px;
+    }
+
+    .supported-platforms {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 2px 0 4px;
     }
 
     /* ─── Очередь ─── */
@@ -938,6 +945,8 @@
         <button class="btn-cancel" id="btn-cancel" data-i18n="btn-cancel">Отмена</button>
       </div>
 
+      <div class="supported-platforms" data-i18n="supported-platforms">Поддерживаемые платформы: YouTube · Vimeo · VK · Pinterest</div>
+
       <div class="section-label" data-i18n="label-location">Расположение</div>
       <div class="location-row">
         <div class="path-display" id="folder-display">...</div>
@@ -1078,7 +1087,7 @@
         <div class="onboarding-icon">👋</div>
         <div class="onboarding-title">Добро пожаловать в<br><span>Downloadash</span></div>
         <div class="onboarding-desc">
-          Скачивайте видео с YouTube в максимальном качестве — прямо на компьютер.
+          Скачивайте видео с YouTube, Vimeo, VK и Pinterest в максимальном качестве — прямо на компьютер.
           За пару минут настроим всё что нужно.
         </div>
         <div class="onboarding-tip-neutral">
@@ -1224,7 +1233,7 @@
         'ob-finish':         'Начать использовать ✓',
         'ob-step1-icon':     '👋',
         'ob-step1-title':    'Добро пожаловать в <span>Downloadash</span>',
-        'ob-step1-desc':     'Скачивайте видео с YouTube в максимальном качестве — прямо на компьютер. За пару минут настроим всё что нужно.',
+        'ob-step1-desc':     'Скачивайте видео с YouTube, Vimeo, VK и Pinterest в максимальном качестве — прямо на компьютер. За пару минут настроим всё что нужно.',
         'ob-step1-tip':      'Поддерживает MP4 и WebM · 480p / 720p / 1080p / 4K · очередь до 10 видео',
         'ob-step2-icon':     '🍪',
         'ob-step2-title':    'Сначала — <span>обновите куки</span>',
@@ -1266,6 +1275,7 @@
         'format-webm':       'WebM / VP9',
         'btn-new-session-en':'New session',
         'btn-hide':         'Скрыть',
+        'supported-platforms': 'Поддерживаемые платформы: YouTube · Vimeo · VK · Pinterest',
       },
       en: {
         'label-links':      'Links',
@@ -1313,7 +1323,7 @@
         'ob-finish':         'Start using ✓',
         'ob-step1-icon':     '👋',
         'ob-step1-title':    'Welcome to <span>Downloadash</span>',
-        'ob-step1-desc':     'Download YouTube videos in maximum quality — right to your computer. Setup takes just a couple of minutes.',
+        'ob-step1-desc':     'Download videos from YouTube, Vimeo, VK and Pinterest in maximum quality — right to your computer. Setup takes just a couple of minutes.',
         'ob-step1-tip':      'Supports MP4 and WebM · 480p / 720p / 1080p / 4K · queue up to 10 videos',
         'ob-step2-icon':     '🍪',
         'ob-step2-title':    'First — <span>update cookies</span>',
@@ -1354,6 +1364,7 @@
         'format-h265':       'MP4 / H.265',
         'format-webm':       'WebM / VP9',
         'btn-hide':         'Hide',
+        'supported-platforms': 'Supported platforms: YouTube · Vimeo · VK · Pinterest',
       }
     }
 
