@@ -30,6 +30,7 @@
     },
     "files": [
       "main.js",
+      "download-args.js",
       "index.html",
       "icon.ico",
       "horns.png",

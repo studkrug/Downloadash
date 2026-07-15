@@ -2,7 +2,17 @@
   "permissions": {
     "allow": [
       "Bash(git init *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'chore: baseline commit before rebranding + multi-source work *)",
+      "Bash(git checkout *)",
+      "Bash(node --check main.js)",
+      "Bash(node --check download-args.js)",
+      "Bash(node test-args.js)",
+      "Bash(./yt-dlp.exe --version)",
+      "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://vimeo.com/76979871\")",
+      "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://www.pinterest.com/pin/10203605264/\")",
+      "Bash(timeout 60 ./bin/yt-dlp.exe --simulate --no-warnings -f \"bestvideo+bestaudio/best\" --print \"%\\(title\\)s | %\\(height\\)sp | %\\(ext\\)s\" \"https://vk.com/video-22822305_456242893\")",
+      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'feat: multi-source support \\(Vimeo/VK/Pinterest\\) + domain-aware yt-dlp args *)"
     ]
   }
 }
