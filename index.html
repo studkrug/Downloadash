@@ -390,88 +390,116 @@
     /* ─── Расположение ─── */
     .location-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
       align-items: center;
     }
 
-    .path-display {
+    /* pill-поле пути с кружком-номером (левая шапка) */
+    .path-field {
       flex: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 0 14px;
-      height: 40px;
+      min-width: 0;
+      position: relative;
       display: flex;
       align-items: center;
-      font-size: 12px;
+      height: 46px;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 0 22px 0 58px;
+    }
+    .path-num {
+      position: absolute;
+      left: -1.5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--text);
+    }
+    .path-display {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      font-family: 'Geologica', sans-serif;
+      font-weight: 300;
+      font-size: 14px;
       color: var(--text-sub);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
+    /* заполненные акцентом кнопки (изменить / открыть папку) */
     .btn-secondary {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
+      flex-shrink: 0;
+      height: 46px;
+      padding: 0 30px;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--pill);
+      color: var(--on-accent);
       font-family: 'Geologica', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: opacity 0.15s;
     }
-    .btn-secondary:hover { border-color: var(--accent); color: var(--text); }
+    .btn-secondary:hover { opacity: 0.9; }
 
     /* ─── Браузер + куки ─── */
     .cookies-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
       align-items: center;
     }
 
     .browser-select {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
+      flex-shrink: 0;
+      height: 46px;
+      min-width: 132px;
+      padding: 0 44px 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
       font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       outline: none;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
       appearance: none;
       -webkit-appearance: none;
-      padding-right: 32px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 12px center;
+      background-position: right 18px center;
     }
-    .browser-select:hover { border-color: var(--accent); color: var(--text); }
-    .browser-select option { background: #242424; color: #f0f0f0; }
+    .browser-select:hover { background: var(--accent-soft); }
+    .browser-select option { background: var(--bg); color: var(--text); }
 
     .btn-cookies {
       flex: 1;
-      height: 40px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
+      height: 46px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
       font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 400;
       cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.15s;
     }
-    .btn-cookies:hover { border-color: var(--accent); color: var(--text); }
+    .btn-cookies:hover { background: var(--accent-soft); }
     .btn-cookies:disabled { opacity: 0.4; cursor: default; }
 
     /* ─── Качество и формат ─── */
@@ -1040,7 +1068,10 @@
 
       <div class="section-label" data-i18n="label-location">Расположение</div>
       <div class="location-row">
-        <div class="path-display" id="folder-display">...</div>
+        <div class="path-field">
+          <span class="path-num">1</span>
+          <div class="path-display" id="folder-display">...</div>
+        </div>
         <button class="btn-secondary" id="btn-choose-folder" data-i18n="btn-change">Изменить</button>
         <button class="btn-secondary" id="btn-folder" data-i18n="btn-open">Открыть папку</button>
       </div>
