@@ -229,6 +229,10 @@
     }
 
     .queue-status {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
       width: 46px;
       height: 46px;
       border-radius: 50%;
@@ -237,11 +241,9 @@
       justify-content: center;
       font-size: 15px;
       font-weight: 300;
-      flex-shrink: 0;
       border: 1.5px solid var(--accent);
-      background: var(--bg);
+      background: transparent;
       color: var(--text);
-      position: relative;
       z-index: 2;
       transition: border-color 0.2s, color 0.2s;
     }
@@ -257,12 +259,10 @@
       min-width: 0;
       display: flex;
       align-items: center;
-      gap: 8px;
       height: 46px;
       border: 1.5px solid var(--accent);
       border-radius: var(--pill);
-      padding: 0 5px 0 34px;
-      margin-left: -23px;
+      padding: 0 0 0 58px;
       transition: border-color 0.2s;
     }
 
@@ -271,7 +271,7 @@
       min-width: 0;
       background: transparent;
       border: none;
-      padding: 0 8px;
+      padding: 0 12px 0 6px;
       height: 100%;
       font-family: 'Geologica', sans-serif;
       font-weight: 200;
@@ -282,11 +282,12 @@
     .queue-input::placeholder { color: var(--text-muted); font-weight: 200; }
     .queue-item.done-item .queue-input { opacity: 0.5; }
 
-    /* «скачать» на строке — заполненный акцентом */
+    /* «скачать» на строке — заполненный акцентом, вровень с границами поля */
     .btn-row-download {
       flex-shrink: 0;
-      height: 36px;
-      padding: 0 42px;
+      align-self: stretch;
+      margin: -1.5px -1.5px -1.5px 0;   /* перекрываем обводку поля → флеш по краям */
+      padding: 0 44px;
       background: var(--accent);
       color: var(--on-accent);
       border: none;
