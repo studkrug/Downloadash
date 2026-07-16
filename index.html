@@ -192,12 +192,13 @@
     }
 
     .section-label {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-family: 'Geologica', sans-serif;
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 0.10em;
       text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 8px;
+      color: var(--secondary);
+      margin-bottom: 12px;
     }
 
     .supported-platforms {
@@ -220,98 +221,144 @@
       gap: 8px;
     }
 
-    .queue-input {
-      flex: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 0 14px;
-      height: 44px;
-      font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.2s;
+    /* ─── Строка очереди: кружок-номер + pill-поле + скачать + ×/+ ─── */
+    .queue-item {
+      display: flex;
+      align-items: center;
+      position: relative;
     }
-    .queue-input::placeholder { color: var(--text-muted); }
-    .queue-input:focus { border-color: var(--accent); }
 
     .queue-status {
-      width: 26px;
-      height: 26px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: 15px;
+      font-weight: 300;
       flex-shrink: 0;
-      background: var(--border);
-      color: var(--text-muted);
-      transition: background 0.2s;
+      border: 1.5px solid var(--accent);
+      background: var(--bg);
+      color: var(--text);
+      position: relative;
+      z-index: 2;
+      transition: border-color 0.2s, color 0.2s;
     }
-    .queue-status.waiting  { background: var(--border); color: var(--text-muted); }
-    .queue-status.active   { background: #facc1522; color: #facc15; animation: pulse 1s infinite; }
-    .queue-status.done     { background: #4ade8022; color: #4ade80; }
-    .queue-item.done-item .queue-input { opacity: 0.45; }
-    .queue-status.error    { background: #EF3E2C22; color: var(--accent); }
-    .queue-status.cancelled{ background: var(--border); color: var(--text-muted); }
+    .queue-status.active   { border-color: #E0952B; color: #E0952B; animation: pulse 1s infinite; }
+    .queue-status.done     { border-color: #3FB56B; color: #3FB56B; }
+    .queue-status.error    { border-color: var(--accent); color: var(--accent); }
+    .queue-status.cancelled{ border-color: var(--border); color: var(--text-muted); }
 
     @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.5 } }
 
+    .queue-field {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 0 5px 0 34px;
+      margin-left: -23px;
+      transition: border-color 0.2s;
+    }
+
+    .queue-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      padding: 0 8px;
+      height: 100%;
+      font-family: 'Geologica', sans-serif;
+      font-weight: 200;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+    .queue-input::placeholder { color: var(--text-muted); font-weight: 200; }
+    .queue-item.done-item .queue-input { opacity: 0.5; }
+
+    /* «скачать» на строке — заполненный акцентом */
+    .btn-row-download {
+      flex-shrink: 0;
+      height: 36px;
+      padding: 0 42px;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--pill);
+      font-family: 'Geologica', sans-serif;
+      font-weight: 500;
+      font-size: 15px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-row-download:hover { opacity: 0.9; }
+    .btn-row-download:disabled { opacity: 0.4; cursor: default; }
+
+    /* Кнопка × (удалить) / + (добавить) справа */
     .btn-remove {
-      width: 30px;
-      height: 30px;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      margin-left: 12px;
       background: none;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: none;
       color: var(--text-muted);
-      font-size: 16px;
+      font-size: 28px;
+      font-weight: 300;
+      line-height: 1;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-      transition: border-color 0.2s, color 0.2s;
+      transition: color 0.2s;
     }
-    .btn-remove:hover { border-color: var(--accent); color: var(--accent); }
-    .btn-remove:disabled { opacity: 0.3; cursor: default; }
+    .btn-remove:hover { color: var(--accent); }
+    .btn-remove:disabled { opacity: 0.35; cursor: default; }
 
-    /* ─── Кнопки очереди ─── */
+    /* ─── Кнопки очереди (скачать всё / очистить / отмена) ─── */
     .queue-controls {
       display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-      padding-left: 34px;
-      padding-right: 38px;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 24px;
+      padding-right: 46px;
     }
 
-    .btn-add {
-      height: 40px;
-      padding: 0 16px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
+    /* «скачать всё» — обводка акцентом (появляется при 2+ строках) */
+    .btn-start {
+      min-width: 340px;
+      height: 44px;
+      background: transparent;
+      color: var(--accent);
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
       font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
-      white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.15s;
     }
-    .btn-add:hover { border-color: var(--accent); color: var(--text); }
-    .btn-add:disabled { opacity: 0.4; cursor: default; }
+    .btn-start:hover { background: var(--accent-soft); }
+    .btn-start:disabled { opacity: 0.4; cursor: default; }
 
     .btn-clear {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-muted);
+      height: 44px;
+      padding: 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: var(--pill);
+      color: var(--text-sub);
       font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 14px;
+      font-weight: 400;
       cursor: pointer;
       white-space: nowrap;
       transition: border-color 0.2s, color 0.2s;
@@ -319,40 +366,25 @@
     .btn-clear:hover { border-color: var(--accent); color: var(--accent); }
     .btn-clear:disabled { opacity: 0.4; cursor: default; }
 
-    .btn-start {
-      flex: 1;
-      height: 40px;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: var(--radius);
-      font-family: 'Geologica', sans-serif;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .btn-start:hover { opacity: 0.88; }
-    .btn-start:disabled { opacity: 0.35; cursor: default; }
-
     .btn-cancel {
-      height: 40px;
-      padding: 0 18px;
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      border-radius: var(--radius);
+      min-width: 340px;
+      height: 44px;
+      padding: 0 24px;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--pill);
       font-family: 'Geologica', sans-serif;
-      font-size: 14px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
       display: none;
       align-items: center;
       justify-content: center;
-      transition: background 0.15s;
+      transition: opacity 0.15s;
     }
-    .btn-cancel:hover { background: rgba(246,82,46,0.1); }
+    .btn-cancel:hover { opacity: 0.9; }
 
     /* ─── Расположение ─── */
     .location-row {
@@ -997,10 +1029,9 @@
       <div class="section-label" data-i18n="label-links">Ссылки</div>
       <div class="queue-list" id="queue-list"></div>
 
-      <div class="queue-controls">
-        <button class="btn-add" id="btn-add">+ <span data-i18n="btn-add">Добавить видео</span></button>
+      <div class="queue-controls" id="queue-controls">
         <button class="btn-clear" id="btn-clear" data-i18n="btn-clear">Очистить</button>
-        <button class="btn-start" id="btn-start" data-i18n="btn-start">Скачать</button>
+        <button class="btn-start" id="btn-start" data-i18n="btn-start-all" style="display:none">скачать всё</button>
         <button class="btn-cancel" id="btn-cancel" data-i18n="btn-cancel">Отмена</button>
       </div>
 
@@ -1250,6 +1281,8 @@
         'label-links':      'Ссылки',
         'btn-add':          'Добавить видео',
         'btn-start':        'Скачать',
+        'btn-start-all':    'скачать всё',
+        'btn-row-download': 'скачать',
         'btn-cancel':       'Отмена',
         'label-location':   'Расположение',
         'btn-change':       'Изменить',
@@ -1340,6 +1373,8 @@
         'label-links':      'Links',
         'btn-add':          'Add video',
         'btn-start':        'Download',
+        'btn-start-all':    'download all',
+        'btn-row-download': 'download',
         'btn-cancel':       'Cancel',
         'label-location':   'Save to',
         'btn-change':       'Change',
@@ -1474,7 +1509,7 @@
     const status          = document.getElementById('status')
     const btnStart        = document.getElementById('btn-start')
     const btnCancel       = document.getElementById('btn-cancel')
-    const btnAdd          = document.getElementById('btn-add')
+    let   uiBusy          = false
     const btnFolder       = document.getElementById('btn-folder')
     const btnChooseFolder = document.getElementById('btn-choose-folder')
     const folderDisplay   = document.getElementById('folder-display')
@@ -1590,26 +1625,36 @@
         }
       })
 
+      // pill-поле: input + «скачать»
+      const field = document.createElement('div')
+      field.className = 'queue-field'
+
+      const dlBtn = document.createElement('button')
+      dlBtn.className = 'btn-row-download'
+      dlBtn.setAttribute('data-i18n', 'btn-row-download')
+      dlBtn.textContent = t('btn-row-download')
+      dlBtn.addEventListener('click', () => startDownload([entry]))
+
+      field.appendChild(input)
+      field.appendChild(dlBtn)
+
+      // Хвостовая кнопка: × (удалить) для строк выше последней, + (добавить) на последней
       const removeBtn = document.createElement('button')
       removeBtn.className = 'btn-remove'
-      removeBtn.textContent = '×'
-      removeBtn.style.visibility = queueItems.length === 0 ? 'hidden' : 'visible'
-      removeBtn.addEventListener('click', () => removeQueueItem(item, entry))
+      removeBtn.addEventListener('click', () => {
+        if (removeBtn.dataset.role === 'add') addQueueItem()
+        else removeQueueItem(item, entry)
+      })
 
       item.appendChild(statusEl)
-      item.appendChild(input)
+      item.appendChild(field)
       item.appendChild(removeBtn)
       queueList.appendChild(item)
 
-      const entry = { el: item, input, statusEl, removeBtn }
+      const entry = { el: item, input, statusEl, removeBtn, dlBtn }
       queueItems.push(entry)
 
-      // Показываем крестик у первой ссылки когда добавили вторую
-      if (queueItems.length === 2) {
-        queueItems[0].removeBtn.style.visibility = 'visible'
-      }
-
-      updateAddBtn()
+      updateRowControls()
       // Фокус только на первое поле при запуске, остальные — всегда
       if (queueItems.length === 1) {
         setTimeout(() => input.focus(), 100)
@@ -1621,23 +1666,35 @@
     function removeQueueItem(itemEl, entry) {
       queueList.removeChild(itemEl)
       queueItems = queueItems.filter(e => e !== entry)
-      // Перенумеровываем
+      // Перенумеровываем ожидающие
       queueItems.forEach((e, i) => {
         if (e.statusEl.className.includes('waiting')) {
           e.statusEl.textContent = i + 1
         }
       })
-      // Если осталась одна — скрываем её крестик
-      if (queueItems.length === 1) {
-        queueItems[0].removeBtn.style.visibility = 'hidden'
-      }
-      updateAddBtn()
+      updateRowControls()
       // Если убрали все — добавляем пустое
       if (queueItems.length === 0) addQueueItem()
     }
 
-    function updateAddBtn() {
-      btnAdd.disabled = queueItems.length >= MAX_QUEUE
+    // Хвостовые кнопки строк (× / +) + видимость «скачать всё»
+    function updateRowControls() {
+      const n = queueItems.length
+      queueItems.forEach((e, i) => {
+        const isLast = i === n - 1
+        if (isLast && n < MAX_QUEUE) {
+          e.removeBtn.textContent = '+'
+          e.removeBtn.dataset.role = 'add'
+          e.removeBtn.style.visibility = 'visible'
+        } else {
+          e.removeBtn.textContent = '×'
+          e.removeBtn.dataset.role = 'remove'
+          // единственную строку удалять нельзя
+          e.removeBtn.style.visibility = n > 1 ? 'visible' : 'hidden'
+        }
+      })
+      // «скачать всё» — только при 2+ строках и не во время загрузки
+      btnStart.style.display = (n >= 2 && !uiBusy) ? '' : 'none'
     }
 
     function resetQueueStatuses() {
@@ -1655,8 +1712,6 @@
       e.statusEl.className = 'queue-status ' + st
       e.statusEl.textContent = st === 'active' ? '▶' : st === 'done' ? '✓' : st === 'error' ? '✗' : st === 'cancelled' ? '–' : (index + 1)
     }
-
-    btnAdd.addEventListener('click', addQueueItem)
 
     // Очистить все поля (оставить одно пустое)
     document.getElementById('btn-clear').addEventListener('click', () => {
@@ -1805,10 +1860,9 @@
     }
 
     function setDownloading(on) {
+      uiBusy = on
       btnStart.disabled = on
-      btnStart.style.display = on ? 'none' : ''
       btnCancel.style.display = on ? 'flex' : 'none'
-      btnAdd.disabled = on
       btnCookies.disabled = on
       const btnClear = document.getElementById('btn-clear')
       if (btnClear) btnClear.disabled = on
@@ -1825,7 +1879,9 @@
       queueItems.forEach(e => {
         e.input.disabled = on
         e.removeBtn.disabled = on
+        e.dlBtn.disabled = on
       })
+      updateRowControls()
     }
 
     // ─── Кнопка подробнее ────────────────────────────────────────────────────
@@ -1925,34 +1981,17 @@
 
     // ─── Запуск очереди ───────────────────────────────────────────────────────
 
-    btnStart.addEventListener('click', () => {
-      // Берём только те элементы у которых статус НЕ done
-      const toDownload = queueItems.filter(e => {
+    // Запуск скачивания для набора строк (одна строка → массив из 1 ссылки,
+    // «скачать всё» → все непустые/незавершённые). Логика очереди в main.js не меняется.
+    function startDownload(entries) {
+      if (uiBusy) return
+      const toDownload = entries.filter(e => {
         const isDone = e.statusEl.classList.contains('done')
         return e.input.value.trim() && !isDone
       })
       if (!toDownload.length) return
 
       const urls = toDownload.map(e => e.input.value.trim())
-
-      // Проверяем дубли — предупреждаем но не блокируем
-      const urlSet = new Set(urls)
-      if (urlSet.size !== urls.length) {
-        status.textContent = lang === 'ru' ? '⚠ Есть одинаковые ссылки — будут скачаны повторно' : '⚠ Duplicate links — will be downloaded again'
-        status.className = 'status info'
-        // Подсвечиваем дубли жёлтым
-        const seen = new Set()
-        toDownload.forEach(e => {
-          const val = e.input.value.trim()
-          if (seen.has(val)) e.input.style.borderColor = '#facc15'
-          seen.add(val)
-        })
-        // Продолжаем скачивание через паузу чтобы пользователь увидел предупреждение
-        setTimeout(() => {
-          ipcRenderer.send('download-queue', urls)
-        }, 1500)
-        return
-      }
 
       // Сохраняем ссылку на элементы очереди для обновления статусов
       window._activeQueue = toDownload
@@ -1963,8 +2002,29 @@
         e.statusEl.textContent = i + 1
       })
 
+      // Проверяем дубли — предупреждаем но не блокируем
+      const urlSet = new Set(urls)
+      if (urlSet.size !== urls.length) {
+        status.textContent = lang === 'ru' ? '⚠ Есть одинаковые ссылки — будут скачаны повторно' : '⚠ Duplicate links — will be downloaded again'
+        status.className = 'status info'
+        const seen = new Set()
+        toDownload.forEach(e => {
+          const val = e.input.value.trim()
+          if (seen.has(val)) e.input.style.borderColor = '#facc15'
+          seen.add(val)
+        })
+        // Продолжаем скачивание через паузу чтобы пользователь увидел предупреждение
+        setTimeout(() => ipcRenderer.send('download-queue', urls), 1500)
+        return
+      }
+
       // Отправляем в main — UI блокируем только после подтверждения
       ipcRenderer.send('download-queue', urls)
+    }
+
+    // «скачать всё» — все непустые незавершённые строки
+    btnStart.addEventListener('click', () => {
+      startDownload(queueItems.filter(e => !e.statusEl.classList.contains('done')))
     })
 
     btnCancel.addEventListener('click', () => {
@@ -2287,9 +2347,6 @@
       if (hasUrls) playSound('snd_download')
     }, true)
 
-    // Добавить видео
-    document.getElementById('btn-add').addEventListener('click', () => playSound('snd_add_link'), true)
-
     // Очистить
     document.getElementById('btn-clear').addEventListener('click', () => playSound('snd_clean'), true)
 
@@ -2299,9 +2356,14 @@
     // Обновить куки
     document.getElementById('btn-cookies').addEventListener('click', () => playSound('snd_cookies'), true)
 
-    // Крестик удаления ссылки — вешаем через делегирование на queue-list
+    // Звуки строк очереди (делегирование): скачать / + добавить / × удалить
     document.getElementById('queue-list').addEventListener('click', (e) => {
-      if (e.target.closest('.btn-remove')) playSound('snd_close')
+      if (e.target.closest('.btn-row-download')) {
+        playSound('snd_download')
+      } else {
+        const rb = e.target.closest('.btn-remove')
+        if (rb) playSound(rb.dataset.role === 'add' ? 'snd_add_link' : 'snd_close')
+      }
     }, true)
 
     // Звук при закрытии окна
