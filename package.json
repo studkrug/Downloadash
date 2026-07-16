@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Video Downloader — YouTube, Vimeo, VK, Pinterest",
   "author": "Manrust",
   "main": "main.js",
