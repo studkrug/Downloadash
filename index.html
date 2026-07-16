@@ -73,99 +73,127 @@
     .header {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin-bottom: 24px;
+      gap: 20px;
+      margin-bottom: 28px;
       flex-shrink: 0;
     }
-    .header-icon { width: 92px; height: 92px; object-fit: contain; }
+    .header-icon { width: 78px; height: 78px; object-fit: contain; flex-shrink: 0; }
 
-    /* Лаконичный ряд иконок поддерживаемых платформ */
-    .platform-icons {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-left: 4px;
-      align-self: center;
-      opacity: 0.6;
-    }
-    .platform-icons img {
-      height: 18px;
-      width: auto;
-      object-fit: contain;
-      display: block;
-    }
-
-    .header-right {
+    /* Центральный кластер управления */
+    .header-center {
       margin-left: auto;
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 16px;
+    }
+
+    /* Правый бренд-блок: вордмарк + иконки платформ */
+    .header-brand {
+      margin-left: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
     }
     .header-logo-text {
       font-family: 'Ragick', 'Geologica', sans-serif;
-      font-size: 44px;
+      font-size: 46px;
       font-weight: 400;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--text);
-      line-height: 1;
+      line-height: 0.9;
       user-select: none;
     }
+
+    /* Ряд иконок платформ (приглушённый тон, адаптируется под тему) */
+    .platform-icons {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .pf-ico {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      background-color: var(--secondary);
+      opacity: 0.55;
+      -webkit-mask: var(--i) no-repeat center / contain;
+      mask: var(--i) no-repeat center / contain;
+    }
     .header-hint {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
       text-align: right;
       line-height: 1.5;
     }
 
+    /* ─── Тумблер темы (компактный pill-переключатель) ─── */
+    .theme-toggle {
+      width: 52px;
+      height: 28px;
+      flex-shrink: 0;
+      padding: 0;
+      border-radius: var(--pill);
+      border: 1.5px solid var(--accent);
+      background: transparent;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .theme-toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform 0.2s;
+    }
+    .theme-toggle.on .theme-toggle-knob { transform: translateX(24px); }
+
     /* ─── Язык ─── */
     .lang-switcher {
       display: flex;
       align-items: center;
-      gap: 2px;
+      gap: 4px;
     }
     .lang-btn {
       background: none;
       border: none;
-      border-radius: 6px;
-      padding: 3px 7px;
-      font-size: 12px;
+      padding: 3px 5px;
+      font-size: 14px;
       font-family: 'Geologica', sans-serif;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      font-weight: 500;
+      letter-spacing: 0.04em;
       cursor: pointer;
-      color: rgba(255,255,255,0.35);
-      transition: color 0.15s, background 0.15s;
+      color: var(--text-muted);
+      transition: color 0.15s;
     }
-    .lang-btn:hover { color: rgba(255,255,255,0.6); }
-    .lang-btn.active { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.07); }
-    .lang-divider { color: rgba(255,255,255,0.15); font-size: 11px; user-select: none; }
+    .lang-btn:hover { color: var(--text-sub); }
+    .lang-btn.active { color: var(--text); }
+    .lang-divider { color: var(--border); font-size: 13px; user-select: none; }
 
-    /* ─── Новая сессия ─── */
+    /* ─── Новая сессия (accent-outline pill) ─── */
     .btn-new-session {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       background: none;
-      border: 1px solid rgba(232,201,122,0.2);
-      border-radius: 8px;
-      padding: 4px 10px;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 8px 18px;
       font-family: 'Geologica', sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(232,201,122,0.5);
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--accent);
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
     }
-    .btn-new-session:hover { border-color: rgba(232,201,122,0.5); color: rgba(232,201,122,0.9); }
-    .new-session-icon {
-      flex-shrink: 0;
-      filter: brightness(0) saturate(100%) invert(83%) sepia(30%) saturate(500%) hue-rotate(5deg) brightness(105%);
-      opacity: 0.7;
-      transition: opacity 0.2s;
-    }
-    .btn-new-session:hover .new-session-icon { opacity: 1; }
+    .btn-new-session:hover { background: var(--accent-soft); }
+    .new-session-icon { display: none; }
 
     /* ─── Двухколоночный layout ─── */
     .main-layout {
@@ -795,10 +823,10 @@
 
     /* ─── Правая колонка — быстрый старт ─── */
     .info-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 18px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: 24px;
+      padding: 24px 22px;
       min-height: 200px;
     }
 
@@ -815,22 +843,22 @@
     }
 
     .instruction-num {
-      min-width: 22px;
-      height: 22px;
+      min-width: 26px;
+      height: 26px;
       border-radius: 50%;
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--accent);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--text);
       margin-top: 1px;
       flex-shrink: 0;
     }
 
     .instruction-text {
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1.65;
       color: var(--text-sub);
     }
@@ -844,7 +872,7 @@
       gap: 8px;
       margin-top: 20px;
       padding-top: 16px;
-      border-top: 1px solid rgba(255,255,255,0.04);
+      border-top: 1px solid var(--border);
       flex-shrink: 0;
     }
 
@@ -852,13 +880,15 @@
       width: 16px;
       height: 16px;
       object-fit: contain;
-      opacity: 0.3;
+      opacity: 0.4;
+      filter: brightness(0);   /* белый логотип → тёмный на светлой теме */
     }
+    [data-theme="dark"] .footer-logo { filter: none; opacity: 0.3; }
 
     .footer-text {
       font-size: 10px;
-      font-weight: 500;
-      color: rgba(255,255,255,0.2);
+      font-weight: 400;
+      color: var(--text-muted);
       letter-spacing: 0.04em;
     }
 
@@ -1010,20 +1040,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       background: none;
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1.5px solid var(--accent);
       border-radius: 50%;
-      color: rgba(255,255,255,0.3);
+      color: var(--accent);
       font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
       flex-shrink: 0;
     }
-    .btn-help:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.7); }
+    .btn-help:hover { background: var(--accent-soft); }
   </style>
 </head>
 <body>
@@ -1031,24 +1061,31 @@
   <!-- Шапка на всю ширину -->
   <div class="header">
     <img class="header-icon" src="header_logo.png" alt="Downloadash">
-    <div class="header-logo-text">Downloadash</div>
-    <div class="platform-icons" title="YouTube · Vimeo · VK · Pinterest">
-      <img src="youtube_white.png" alt="YouTube">
-      <img src="vimeo_white.png" alt="Vimeo">
-      <img src="vk_white.png" alt="VK">
-      <img src="pinterest_white.png" alt="Pinterest">
-    </div>
-    <div class="header-right">
+
+    <div class="header-center">
+      <button class="theme-toggle" id="theme-toggle" title="Светлая / тёмная тема" aria-label="Переключить тему">
+        <span class="theme-toggle-knob"></span>
+      </button>
+      <button class="btn-new-session" id="btn-new-session">
+        <img class="new-session-icon" src="arrow-path.png" width="13" height="13">
+        <span id="btn-new-session-label">Новая сессия</span>
+      </button>
+      <button class="btn-help" id="btn-help" title="Справка">?</button>
       <div class="lang-switcher">
         <button class="lang-btn" data-lang="ru">RU</button>
         <span class="lang-divider">|</span>
         <button class="lang-btn" data-lang="en">EN</button>
       </div>
-      <button class="btn-help" id="btn-help" title="Справка">?</button>
-      <button class="btn-new-session" id="btn-new-session">
-        <img class="new-session-icon" src="arrow-path.png" width="13" height="13">
-        <span id="btn-new-session-label">Новая сессия</span>
-      </button>
+    </div>
+
+    <div class="header-brand">
+      <div class="header-logo-text">Downloadash</div>
+      <div class="platform-icons" title="YouTube · Vimeo · VK · Pinterest">
+        <span class="pf-ico" style="--i:url('youtube_white.svg')" title="YouTube"></span>
+        <span class="pf-ico" style="--i:url('vimeo_white.svg')" title="Vimeo"></span>
+        <span class="pf-ico" style="--i:url('vk_white.svg')" title="VK"></span>
+        <span class="pf-ico" style="--i:url('pinterest_white.svg')" title="Pinterest"></span>
+      </div>
       <div class="header-hint" id="header-hint">Opera · Chrome · Firefox · Edge<br>В России нужен VPN</div>
     </div>
   </div>
@@ -1626,6 +1663,11 @@
         ipcRenderer.send('set-lang', lang)
         applyLang()
       })
+    })
+
+    // Тумблер темы
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      setTheme(theme === 'dark' ? 'light' : 'dark')
     })
 
     // ─── Очередь ─────────────────────────────────────────────────────────────
