@@ -65,8 +65,17 @@
     body {
       display: flex;
       flex-direction: column;
+      min-height: 100vh;
       padding: 24px 32px 28px;
       position: relative;
+    }
+
+    /* Контент центрируется между шапкой и подвалом (равные отступы) */
+    .content-area {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
 
     /* ─── Шапка ─── */
@@ -772,7 +781,7 @@
       border-radius: 8px;
       transition: background 0.2s, color 0.2s;
     }
-    .status:empty { background: none; }
+    .status:empty { background: none; min-height: 0; margin: 0; padding: 0; }
     .status.success {
       color: #4ade80;
       background: rgba(74,222,128,0.08);
@@ -898,7 +907,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      margin-top: 20px;
+      margin-top: 32px;
       padding-top: 16px;
       border-top: 1px solid var(--border);
       flex-shrink: 0;
@@ -1123,6 +1132,7 @@
   </div>
 
   <!-- Двухколоночный layout -->
+  <div class="content-area">
   <div class="main-layout">
 
     <!-- Левая колонка: управление + история снизу -->
@@ -1263,6 +1273,7 @@
     </div>
 
   </div><!-- /main-layout -->
+  </div><!-- /content-area -->
 
   <div id="update-banner" style="display:none;margin-top:12px;padding:12px 18px;background:#EF3E2C;border-radius:14px;font-size:13px;font-weight:600;color:#fff;text-align:center;cursor:pointer;flex-shrink:0;"></div>
 
