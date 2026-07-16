@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Video Downloader — YouTube, Vimeo, VK, Pinterest",
   "author": "Manrust",
   "main": "main.js",
@@ -36,10 +36,10 @@
       "icon.png",
       "Logo_downloadash.svg",
       "header_logo.png",
-      "youtube_white.png",
-      "vimeo_white.png",
-      "vk_white.png",
-      "pinterest_white.png",
+      "youtube_white.svg",
+      "vimeo_white.svg",
+      "vk_white.svg",
+      "pinterest_white.svg",
       "arrow-path.png",
       "bin/**",
       "node_modules/**"

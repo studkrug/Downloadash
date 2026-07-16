@@ -3,25 +3,65 @@
 <head>
   <meta charset="UTF-8">
   <title>Downloadash</title>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* Ragick — вордмарк и заголовки разделов (капс, широкий трекинг) */
+    @font-face {
+      font-family: 'Ragick';
+      src: url('ragick.otf') format('opentype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #000000;
-      --card: #242424;
-      --border: #2e2e2e;
-      --accent: #EF3E2C;
-      --text: #FDFDFD;
-      --text-muted: #6b6b6b;
-      --text-sub: #999;
+      /* ─── Светлая тема (по умолчанию) ─── */
+      --bg: #DEDEDE;
+      --text: #171717;
+      --accent: #F2572B;
+      --secondary: #4D4D4D;
+
+      /* производные токены */
+      --on-accent: #DEDEDE;               /* текст на заливке акцентом */
+      --surface: rgba(23,23,23,0.04);     /* лёгкая подложка полей */
+      --border: rgba(23,23,23,0.22);      /* нейтральная обводка */
+      --text-sub: #4D4D4D;
+      --text-muted: rgba(23,23,23,0.42);
+      --card: rgba(23,23,23,0.02);
+      --accent-soft: rgba(242,87,43,0.10);
+      --success: #15803D;                 /* насыщенный зелёный — контраст на светлом */
+      --success-soft: rgba(21,128,61,0.12);
+
       --radius: 14px;
+      --pill: 999px;
+    }
+
+    /* ─── Тёмная тема (инверсия через тумблер) ─── */
+    [data-theme="dark"] {
+      --bg: #171717;
+      --text: #DEDEDE;
+      --accent: #F2572B;
+      --secondary: #DEDEDE;
+
+      --on-accent: #171717;
+      --surface: rgba(222,222,222,0.05);
+      --border: rgba(222,222,222,0.20);
+      --text-sub: rgba(222,222,222,0.78);
+      --text-muted: rgba(222,222,222,0.45);
+      --card: rgba(222,222,222,0.03);
+      --accent-soft: rgba(242,87,43,0.14);
+      --success: #4ADE80;                 /* светлый зелёный — контраст на тёмном */
+      --success-soft: rgba(74,222,128,0.14);
     }
 
     html, body {
       background: var(--bg);
       color: var(--text);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       -webkit-font-smoothing: antialiased;
     }
@@ -29,106 +69,172 @@
     body {
       display: flex;
       flex-direction: column;
+      min-height: 100vh;
       padding: 24px 32px 28px;
       position: relative;
+    }
+
+    /* Контент центрируется между шапкой и подвалом (равные отступы) */
+    .content-area {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
 
     /* ─── Шапка ─── */
     .header {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin-bottom: 24px;
+      gap: 20px;
+      margin-bottom: 56px;    /* место под подвешенные иконки/хинт справа */
+      flex-shrink: 0;
+      position: relative;
+    }
+    .header-icon {
+      width: 66px;
+      height: 66px;
+      object-fit: contain;
       flex-shrink: 0;
     }
-    .header-icon { width: 92px; height: 92px; object-fit: contain; }
+    /* чёрный лого невидим на тёмной теме — инвертируем только в dark */
+    [data-theme="dark"] .header-icon { filter: invert(1); }
 
-    /* Лаконичный ряд иконок поддерживаемых платформ */
-    .platform-icons {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-left: 4px;
-      align-self: center;
-      opacity: 0.6;
-    }
-    .platform-icons img {
-      height: 18px;
-      width: auto;
-      object-fit: contain;
-      display: block;
-    }
-
-    .header-right {
+    /* Центральный кластер управления */
+    .header-center {
       margin-left: auto;
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 16px;
+    }
+
+    /* Правый бренд-блок: вордмарк на линии, иконки/хинт — подвесом ниже */
+    .header-brand {
+      margin-left: auto;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .brand-sub {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
     }
     .header-logo-text {
-      font-size: 40px;
-      font-weight: 800;
-      letter-spacing: 0.01em;
+      font-family: 'Ragick', 'Geologica', sans-serif;
+      font-size: 46px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--text);
-      line-height: 1;
+      line-height: 0.9;
       user-select: none;
     }
+
+    /* Ряд иконок платформ (приглушённый тон, адаптируется под тему) */
+    .platform-icons {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .pf-ico {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      background-color: var(--secondary);
+      opacity: 0.55;
+      -webkit-mask: var(--i) no-repeat center / contain;
+      mask: var(--i) no-repeat center / contain;
+    }
     .header-hint {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--text-muted);
       text-align: right;
       line-height: 1.5;
     }
 
+    /* ─── Тумблер темы (компактный pill-переключатель) ─── */
+    .theme-toggle {
+      width: 52px;
+      height: 28px;
+      flex-shrink: 0;
+      padding: 0;
+      border-radius: var(--pill);
+      border: 1.5px solid var(--accent);
+      background: transparent;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .theme-toggle-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform 0.2s;
+    }
+    .theme-toggle.on .theme-toggle-knob { transform: translateX(24px); }
+    /* луна в пустой половине — подсказка про тёмную тему */
+    .theme-moon {
+      position: absolute;
+      top: 50%;
+      right: 7px;
+      transform: translateY(-50%);
+      width: 13px;
+      height: 13px;
+      color: var(--accent);
+      pointer-events: none;
+    }
+    .theme-toggle.on .theme-moon { right: auto; left: 7px; }
+
     /* ─── Язык ─── */
     .lang-switcher {
       display: flex;
       align-items: center;
-      gap: 2px;
+      gap: 4px;
     }
     .lang-btn {
       background: none;
       border: none;
-      border-radius: 6px;
-      padding: 3px 7px;
-      font-size: 12px;
-      font-family: 'Manrope', sans-serif;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      padding: 3px 5px;
+      font-size: 14px;
+      font-family: 'Geologica', sans-serif;
+      font-weight: 500;
+      letter-spacing: 0.04em;
       cursor: pointer;
-      color: rgba(255,255,255,0.35);
-      transition: color 0.15s, background 0.15s;
+      color: var(--text-muted);
+      transition: color 0.15s;
     }
-    .lang-btn:hover { color: rgba(255,255,255,0.6); }
-    .lang-btn.active { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.07); }
-    .lang-divider { color: rgba(255,255,255,0.15); font-size: 11px; user-select: none; }
+    .lang-btn:hover { color: var(--text-sub); }
+    .lang-btn.active { color: var(--text); }
+    .lang-divider { color: var(--border); font-size: 13px; user-select: none; }
 
-    /* ─── Новая сессия ─── */
+    /* ─── Новая сессия (accent-outline pill) ─── */
     .btn-new-session {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       background: none;
-      border: 1px solid rgba(232,201,122,0.2);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-family: 'Manrope', sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(232,201,122,0.5);
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 8px 18px;
+      font-family: 'Geologica', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--accent);
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
     }
-    .btn-new-session:hover { border-color: rgba(232,201,122,0.5); color: rgba(232,201,122,0.9); }
-    .new-session-icon {
-      flex-shrink: 0;
-      filter: brightness(0) saturate(100%) invert(83%) sepia(30%) saturate(500%) hue-rotate(5deg) brightness(105%);
-      opacity: 0.7;
-      transition: opacity 0.2s;
-    }
-    .btn-new-session:hover .new-session-icon { opacity: 1; }
+    .btn-new-session:hover { background: var(--accent-soft); }
+    .new-session-icon { display: none; }
 
     /* ─── Двухколоночный layout ─── */
     .main-layout {
@@ -155,12 +261,13 @@
     }
 
     .section-label {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-family: 'Geologica', sans-serif;
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 0.10em;
       text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 8px;
+      color: var(--secondary);
+      margin-bottom: 12px;
     }
 
     .supported-platforms {
@@ -183,98 +290,145 @@
       gap: 8px;
     }
 
-    .queue-input {
-      flex: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 0 14px;
-      height: 44px;
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.2s;
+    /* ─── Строка очереди: кружок-номер + pill-поле + скачать + ×/+ ─── */
+    .queue-item {
+      display: flex;
+      align-items: center;
+      position: relative;
     }
-    .queue-input::placeholder { color: var(--text-muted); }
-    .queue-input:focus { border-color: var(--accent); }
 
     .queue-status {
-      width: 26px;
-      height: 26px;
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
-      flex-shrink: 0;
-      background: var(--border);
-      color: var(--text-muted);
-      transition: background 0.2s;
+      font-size: 15px;
+      font-weight: 300;
+      border: 1.5px solid var(--accent);
+      background: transparent;
+      color: var(--text);
+      z-index: 2;
+      transition: border-color 0.2s, color 0.2s;
     }
-    .queue-status.waiting  { background: var(--border); color: var(--text-muted); }
-    .queue-status.active   { background: #facc1522; color: #facc15; animation: pulse 1s infinite; }
-    .queue-status.done     { background: #4ade8022; color: #4ade80; }
-    .queue-item.done-item .queue-input { opacity: 0.45; }
-    .queue-status.error    { background: #EF3E2C22; color: var(--accent); }
-    .queue-status.cancelled{ background: var(--border); color: var(--text-muted); }
+    .queue-status.active   { border-color: var(--accent); color: var(--accent); animation: pulse 1s infinite; }
+    .queue-status.done     { border-color: var(--success); color: var(--success); }
+    .queue-status.error    { border-color: var(--accent); color: var(--accent); }
+    .queue-status.cancelled{ border-color: var(--border); color: var(--text-muted); }
 
     @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.5 } }
 
+    .queue-field {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      height: 46px;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 0 0 0 58px;
+      transition: border-color 0.2s;
+    }
+
+    .queue-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      padding: 0 12px 0 6px;
+      height: 100%;
+      font-family: 'Geologica', sans-serif;
+      font-weight: 200;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+    .queue-input::placeholder { color: var(--text-muted); font-weight: 200; }
+    .queue-item.done-item .queue-input { opacity: 0.5; }
+
+    /* «скачать» на строке — заполненный акцентом, вровень с границами поля */
+    .btn-row-download {
+      flex-shrink: 0;
+      align-self: stretch;
+      margin: -1.5px -1.5px -1.5px 0;   /* перекрываем обводку поля → флеш по краям */
+      padding: 0 44px;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--pill);
+      font-family: 'Geologica', sans-serif;
+      font-weight: 500;
+      font-size: 15px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-row-download:hover { opacity: 0.9; }
+    .btn-row-download:disabled { opacity: 0.4; cursor: default; }
+
+    /* Кнопка × (удалить) / + (добавить) справа */
     .btn-remove {
-      width: 30px;
-      height: 30px;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      margin-left: 12px;
       background: none;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      border: none;
       color: var(--text-muted);
-      font-size: 16px;
+      font-size: 28px;
+      font-weight: 300;
+      line-height: 1;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-      transition: border-color 0.2s, color 0.2s;
+      transition: color 0.2s;
     }
-    .btn-remove:hover { border-color: var(--accent); color: var(--accent); }
-    .btn-remove:disabled { opacity: 0.3; cursor: default; }
+    .btn-remove:hover { color: var(--accent); }
+    .btn-remove:disabled { opacity: 0.35; cursor: default; }
 
-    /* ─── Кнопки очереди ─── */
+    /* ─── Кнопки очереди (скачать всё / очистить / отмена) ─── */
     .queue-controls {
       display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-      padding-left: 34px;
-      padding-right: 38px;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 24px;
+      padding-right: 54px;   /* ширина колонки ×/+ (34 + отступы) — чтобы «скачать всё» встал в линию с полями */
     }
 
-    .btn-add {
-      height: 40px;
-      padding: 0 16px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+    /* «скачать всё» — обводка акцентом (появляется при 2+ строках) */
+    .btn-start {
+      min-width: 340px;
+      height: 44px;
+      background: transparent;
+      color: var(--accent);
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
-      white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.15s;
     }
-    .btn-add:hover { border-color: var(--accent); color: var(--text); }
-    .btn-add:disabled { opacity: 0.4; cursor: default; }
+    .btn-start:hover { background: var(--accent-soft); }
+    .btn-start:disabled { opacity: 0.4; cursor: default; }
 
     .btn-clear {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      height: 44px;
+      padding: 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: var(--pill);
+      color: var(--text-sub);
+      font-family: 'Geologica', sans-serif;
+      font-size: 14px;
+      font-weight: 400;
       cursor: pointer;
       white-space: nowrap;
       transition: border-color 0.2s, color 0.2s;
@@ -282,140 +436,178 @@
     .btn-clear:hover { border-color: var(--accent); color: var(--accent); }
     .btn-clear:disabled { opacity: 0.4; cursor: default; }
 
-    .btn-start {
-      flex: 1;
-      height: 40px;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .btn-start:hover { opacity: 0.88; }
-    .btn-start:disabled { opacity: 0.35; cursor: default; }
-
     .btn-cancel {
-      height: 40px;
-      padding: 0 18px;
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
-      font-size: 14px;
-      font-weight: 700;
+      min-width: 340px;
+      height: 44px;
+      padding: 0 24px;
+      background: var(--accent);
+      color: var(--on-accent);
+      border: none;
+      border-radius: var(--pill);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
       display: none;
       align-items: center;
       justify-content: center;
-      transition: background 0.15s;
+      transition: opacity 0.15s;
     }
-    .btn-cancel:hover { background: rgba(246,82,46,0.1); }
+    .btn-cancel:hover { opacity: 0.9; }
 
     /* ─── Расположение ─── */
     .location-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
       align-items: center;
     }
 
-    .path-display {
+    /* pill-поле пути с кружком-номером (левая шапка) */
+    .path-field {
       flex: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 0 14px;
-      height: 40px;
+      min-width: 0;
+      position: relative;
       display: flex;
       align-items: center;
-      font-size: 12px;
+      height: 46px;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      padding: 0 22px 0 58px;
+    }
+    .path-num {
+      position: absolute;
+      left: -1.5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--text);
+    }
+    .path-display {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      font-family: 'Geologica', sans-serif;
+      font-weight: 300;
+      font-size: 14px;
       color: var(--text-sub);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
+    /* заполненные акцентом кнопки (изменить / открыть папку) */
     .btn-secondary {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
+      flex-shrink: 0;
+      height: 46px;
+      padding: 0 30px;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--pill);
+      color: var(--on-accent);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.2s, color 0.2s;
+      transition: opacity 0.15s;
     }
-    .btn-secondary:hover { border-color: var(--accent); color: var(--text); }
+    .btn-secondary:hover { opacity: 0.9; }
 
     /* ─── Браузер + куки ─── */
     .cookies-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
       align-items: center;
     }
 
     .browser-select {
-      height: 40px;
-      padding: 0 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      flex-shrink: 0;
+      height: 46px;
+      min-width: 132px;
+      padding: 0 44px 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
       outline: none;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
       appearance: none;
       -webkit-appearance: none;
-      padding-right: 32px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 12px center;
+      background-position: right 18px center;
     }
-    .browser-select:hover { border-color: var(--accent); color: var(--text); }
-    .browser-select option { background: #242424; color: #f0f0f0; }
+    .browser-select:hover { background: var(--accent-soft); }
+    .browser-select option { background: var(--bg); color: var(--text); }
 
     .btn-cookies {
       flex: 1;
-      height: 40px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
+      height: 46px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 400;
       cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.15s;
     }
-    .btn-cookies:hover { border-color: var(--accent); color: var(--text); }
+    .btn-cookies:hover { background: var(--accent-soft); }
     .btn-cookies:disabled { opacity: 0.4; cursor: default; }
 
     /* ─── Качество и формат ─── */
     .quality-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
     }
+
+    .quality-select {
+      flex: 1;
+      min-width: 0;
+      height: 46px;
+      padding: 0 44px 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 300;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 18px center;
+      transition: background 0.2s;
+    }
+    .quality-select:hover { background: var(--accent-soft); }
+    .quality-select:disabled { opacity: 0.4; cursor: default; }
+    .quality-select option { background: var(--bg); color: var(--text); }
 
     /* ─── Дополнительные опции ─── */
     .options-row {
       display: flex;
-      gap: 16px;
-      margin-bottom: 16px;
+      gap: 26px;
+      margin-bottom: 24px;
       align-items: center;
       flex-wrap: wrap;
     }
@@ -423,76 +615,55 @@
     .option-check {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       cursor: pointer;
       user-select: none;
     }
 
+    /* чекбоксы как кружки-радио: обводка акцентом, заливка при активном */
     .option-check input[type=checkbox] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
+      appearance: none;
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background: transparent;
       cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
     }
+    .option-check input[type=checkbox]:checked { background: var(--accent); }
+    .option-check input[type=checkbox]:disabled { opacity: 0.4; cursor: default; }
 
     .option-check span {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-sub);
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--text);
       transition: color 0.2s;
     }
-    .option-check:hover span { color: var(--text); }
 
     .audio-format-select {
-      height: 28px;
-      padding: 0 10px;
-      padding-right: 24px;
-      background: rgba(232,201,122,0.06);
-      border: 1px solid rgba(232,201,122,0.2);
-      border-radius: 8px;
-      color: rgba(232,201,122,0.7);
-      font-family: 'Manrope', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
+      height: 38px;
+      padding: 0 34px 0 16px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
+      font-family: 'Geologica', sans-serif;
+      font-size: 14px;
+      font-weight: 300;
       cursor: pointer;
       outline: none;
       appearance: none;
       -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23E8C97A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 8px center;
+      background-position: right 12px center;
       display: none;
     }
     .audio-format-select.visible { display: block; }
-    .audio-format-select option { background: #242424; color: #f0f0f0; }
-    .quality-select {
-      flex: 1;
-      height: 40px;
-      padding: 0 14px;
-      padding-right: 32px;
-      background: rgba(232,201,122,0.06);
-      border: 1px solid rgba(232,201,122,0.25);
-      border-radius: var(--radius);
-      color: rgba(232,201,122,0.8);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23E8C97A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 12px center;
-      transition: border-color 0.2s, color 0.2s, background 0.2s;
-    }
-    .quality-select:hover {
-      border-color: rgba(232,201,122,0.5);
-      color: rgba(232,201,122,1);
-      background-color: rgba(232,201,122,0.1);
-    }
-    .quality-select:disabled { opacity: 0.4; cursor: default; }
-    .quality-select option { background: #242424; color: #f0f0f0; }
+    .audio-format-select option { background: var(--bg); color: var(--text); }
 
     /* ─── Прогресс ─── */
     .progress-block {
@@ -563,7 +734,7 @@
       background: none;
       border: none;
       color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -614,21 +785,21 @@
       border-radius: 8px;
       transition: background 0.2s, color 0.2s;
     }
-    .status:empty { background: none; }
+    .status:empty { background: none; min-height: 0; margin: 0; padding: 0; }
     .status.success {
-      color: #4ade80;
-      background: rgba(74,222,128,0.08);
-      border: 1px solid rgba(74,222,128,0.15);
+      color: var(--success);
+      background: var(--success-soft);
+      border: 1px solid var(--success);
     }
     .status.error {
-      color: #ff6b4a;
-      background: rgba(246,82,46,0.08);
-      border: 1px solid rgba(246,82,46,0.15);
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(242,87,43,0.25);
     }
     .status.info {
-      color: #facc15;
-      background: rgba(250,204,21,0.08);
-      border: 1px solid rgba(250,204,21,0.15);
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(242,87,43,0.2);
     }
 
     /* ─── История сессии (снизу левой колонки) ─── */
@@ -651,7 +822,7 @@
       font-size: 11px;
       color: var(--text-muted);
     }
-    .history-stats .ok  { color: #4ade80; font-weight: 700; }
+    .history-stats .ok  { color: var(--success); font-weight: 700; }
     .history-stats .err { color: var(--accent); font-weight: 700; }
 
     .history-list {
@@ -693,10 +864,10 @@
 
     /* ─── Правая колонка — быстрый старт ─── */
     .info-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 18px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: 24px;
+      padding: 24px 22px;
       min-height: 200px;
     }
 
@@ -713,22 +884,22 @@
     }
 
     .instruction-num {
-      min-width: 22px;
-      height: 22px;
+      min-width: 26px;
+      height: 26px;
       border-radius: 50%;
-      border: 1px solid var(--border);
+      border: 1.5px solid var(--accent);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 300;
+      color: var(--text);
       margin-top: 1px;
       flex-shrink: 0;
     }
 
     .instruction-text {
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1.65;
       color: var(--text-sub);
     }
@@ -740,9 +911,9 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      margin-top: 20px;
+      margin-top: 32px;
       padding-top: 16px;
-      border-top: 1px solid rgba(255,255,255,0.04);
+      border-top: 1px solid var(--border);
       flex-shrink: 0;
     }
 
@@ -750,13 +921,15 @@
       width: 16px;
       height: 16px;
       object-fit: contain;
-      opacity: 0.3;
+      opacity: 0.4;
+      filter: brightness(0);   /* белый логотип → тёмный на светлой теме */
     }
+    [data-theme="dark"] .footer-logo { filter: none; opacity: 0.3; }
 
     .footer-text {
       font-size: 10px;
-      font-weight: 500;
-      color: rgba(255,255,255,0.2);
+      font-weight: 400;
+      color: var(--text-muted);
       letter-spacing: 0.04em;
     }
 
@@ -774,9 +947,9 @@
     .onboarding-overlay.hidden { display: none; }
 
     .onboarding-modal {
-      background: #1e1e1e;
-      border: 1px solid #333;
-      border-radius: 20px;
+      background: var(--bg);
+      border: 1.5px solid var(--accent);
+      border-radius: 24px;
       width: 620px;
       padding: 36px 44px 32px;
       position: relative;
@@ -790,15 +963,15 @@
       right: 20px;
       background: none;
       border: none;
-      color: rgba(255,255,255,0.2);
-      font-family: 'Manrope', sans-serif;
+      color: var(--text-muted);
+      font-family: 'Geologica', sans-serif;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 400;
       cursor: pointer;
       letter-spacing: 0.05em;
       transition: color 0.2s;
     }
-    .onboarding-skip:hover { color: rgba(255,255,255,0.5); }
+    .onboarding-skip:hover { color: var(--text); }
 
     .onboarding-step { display: none; flex-direction: column; gap: 12px; height: 240px; }
     .onboarding-step.active { display: flex; }
@@ -822,19 +995,20 @@
     .onboarding-desc strong { color: var(--text); font-weight: 600; }
 
     .onboarding-tip {
-      background: rgba(246,82,46,0.08);
-      border: 1px solid rgba(246,82,46,0.2);
-      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
       padding: 10px 14px;
       font-size: 12px;
-      color: rgba(246,82,46,0.9);
+      color: var(--accent);
       line-height: 1.6;
     }
+    .onboarding-tip strong { color: var(--accent); }
 
     .onboarding-tip-neutral {
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
       padding: 10px 14px;
       font-size: 12px;
       color: var(--text-sub);
@@ -853,7 +1027,7 @@
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: rgba(255,255,255,0.15);
+      background: var(--border);
       transition: background 0.2s, width 0.2s;
     }
     .onboarding-dot.active {
@@ -877,30 +1051,30 @@
     .onboarding-back {
       height: 48px;
       background: none;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: var(--radius);
-      color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
+      border: 1.5px solid var(--border);
+      border-radius: var(--pill);
+      color: var(--text-sub);
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 400;
       cursor: pointer;
       transition: border-color 0.2s, color 0.2s;
     }
-    .onboarding-back:hover { border-color: rgba(255,255,255,0.3); color: var(--text); }
+    .onboarding-back:hover { border-color: var(--accent); color: var(--accent); }
 
     .onboarding-next {
       height: 48px;
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       border: none;
-      border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
+      border-radius: var(--pill);
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
       transition: opacity 0.15s;
     }
-    .onboarding-next:hover { opacity: 0.88; }
+    .onboarding-next:hover { opacity: 0.9; }
 
     /* Кнопка справки в шапке */
     /* Кнопка справки в шапке */
@@ -908,20 +1082,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       background: none;
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1.5px solid var(--accent);
       border-radius: 50%;
-      color: rgba(255,255,255,0.3);
-      font-family: 'Manrope', sans-serif;
-      font-size: 13px;
-      font-weight: 700;
+      color: var(--accent);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      transition: background 0.2s;
       flex-shrink: 0;
     }
-    .btn-help:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.7); }
+    .btn-help:hover { background: var(--accent-soft); }
   </style>
 </head>
 <body>
@@ -929,29 +1103,40 @@
   <!-- Шапка на всю ширину -->
   <div class="header">
     <img class="header-icon" src="header_logo.png" alt="Downloadash">
-    <div class="header-logo-text">Downloadash</div>
-    <div class="platform-icons" title="YouTube · Vimeo · VK · Pinterest">
-      <img src="youtube_white.png" alt="YouTube">
-      <img src="vimeo_white.png" alt="Vimeo">
-      <img src="vk_white.png" alt="VK">
-      <img src="pinterest_white.png" alt="Pinterest">
-    </div>
-    <div class="header-right">
+
+    <div class="header-center">
+      <button class="theme-toggle" id="theme-toggle" title="Светлая / тёмная тема" aria-label="Переключить тему">
+        <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span class="theme-toggle-knob"></span>
+      </button>
+      <button class="btn-new-session" id="btn-new-session">
+        <img class="new-session-icon" src="arrow-path.png" width="13" height="13">
+        <span id="btn-new-session-label">Новая сессия</span>
+      </button>
+      <button class="btn-help" id="btn-help" title="Справка">?</button>
       <div class="lang-switcher">
         <button class="lang-btn" data-lang="ru">RU</button>
         <span class="lang-divider">|</span>
         <button class="lang-btn" data-lang="en">EN</button>
       </div>
-      <button class="btn-help" id="btn-help" title="Справка">?</button>
-      <button class="btn-new-session" id="btn-new-session">
-        <img class="new-session-icon" src="arrow-path.png" width="13" height="13">
-        <span id="btn-new-session-label">Новая сессия</span>
-      </button>
-      <div class="header-hint" id="header-hint">Opera · Chrome · Firefox · Edge<br>В России нужен VPN</div>
+    </div>
+
+    <div class="header-brand">
+      <div class="header-logo-text">Downloadash</div>
+      <div class="brand-sub">
+        <div class="platform-icons" title="YouTube · Vimeo · VK · Pinterest">
+          <span class="pf-ico" style="--i:url('youtube_white.svg')" title="YouTube"></span>
+          <span class="pf-ico" style="--i:url('vimeo_white.svg')" title="Vimeo"></span>
+          <span class="pf-ico" style="--i:url('vk_white.svg')" title="VK"></span>
+          <span class="pf-ico" style="--i:url('pinterest_white.svg')" title="Pinterest"></span>
+        </div>
+        <div class="header-hint" id="header-hint">Opera · Chrome · Firefox · Edge<br>В России нужен VPN</div>
+      </div>
     </div>
   </div>
 
   <!-- Двухколоночный layout -->
+  <div class="content-area">
   <div class="main-layout">
 
     <!-- Левая колонка: управление + история снизу -->
@@ -960,10 +1145,9 @@
       <div class="section-label" data-i18n="label-links">Ссылки</div>
       <div class="queue-list" id="queue-list"></div>
 
-      <div class="queue-controls">
-        <button class="btn-add" id="btn-add">+ <span data-i18n="btn-add">Добавить видео</span></button>
+      <div class="queue-controls" id="queue-controls">
         <button class="btn-clear" id="btn-clear" data-i18n="btn-clear">Очистить</button>
-        <button class="btn-start" id="btn-start" data-i18n="btn-start">Скачать</button>
+        <button class="btn-start" id="btn-start" data-i18n="btn-start-all" style="display:none">скачать всё</button>
         <button class="btn-cancel" id="btn-cancel" data-i18n="btn-cancel">Отмена</button>
       </div>
 
@@ -971,7 +1155,10 @@
 
       <div class="section-label" data-i18n="label-location">Расположение</div>
       <div class="location-row">
-        <div class="path-display" id="folder-display">...</div>
+        <div class="path-field">
+          <span class="path-num">1</span>
+          <div class="path-display" id="folder-display">...</div>
+        </div>
         <button class="btn-secondary" id="btn-choose-folder" data-i18n="btn-change">Изменить</button>
         <button class="btn-secondary" id="btn-folder" data-i18n="btn-open">Открыть папку</button>
       </div>
@@ -1090,6 +1277,7 @@
     </div>
 
   </div><!-- /main-layout -->
+  </div><!-- /content-area -->
 
   <div id="update-banner" style="display:none;margin-top:12px;padding:12px 18px;background:#EF3E2C;border-radius:14px;font-size:13px;font-weight:600;color:#fff;text-align:center;cursor:pointer;flex-shrink:0;"></div>
 
@@ -1213,6 +1401,8 @@
         'label-links':      'Ссылки',
         'btn-add':          'Добавить видео',
         'btn-start':        'Скачать',
+        'btn-start-all':    'скачать всё',
+        'btn-row-download': 'скачать',
         'btn-cancel':       'Отмена',
         'label-location':   'Расположение',
         'btn-change':       'Изменить',
@@ -1303,6 +1493,8 @@
         'label-links':      'Links',
         'btn-add':          'Add video',
         'btn-start':        'Download',
+        'btn-start-all':    'download all',
+        'btn-row-download': 'download',
         'btn-cancel':       'Cancel',
         'label-location':   'Save to',
         'btn-change':       'Change',
@@ -1437,7 +1629,7 @@
     const status          = document.getElementById('status')
     const btnStart        = document.getElementById('btn-start')
     const btnCancel       = document.getElementById('btn-cancel')
-    const btnAdd          = document.getElementById('btn-add')
+    let   uiBusy          = false
     const btnFolder       = document.getElementById('btn-folder')
     const btnChooseFolder = document.getElementById('btn-choose-folder')
     const folderDisplay   = document.getElementById('folder-display')
@@ -1486,6 +1678,27 @@
       applyLang()
     })
 
+    // ─── Тема (light / dark) ───────────────────────────────────────────────────
+    let theme = 'light'
+
+    function applyTheme() {
+      if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+      else document.documentElement.removeAttribute('data-theme')
+      const tt = document.getElementById('theme-toggle')
+      if (tt) tt.classList.toggle('on', theme === 'dark')
+    }
+
+    function setTheme(next) {
+      theme = next
+      ipcRenderer.send('set-theme', theme)
+      applyTheme()
+    }
+
+    ipcRenderer.invoke('get-theme').then(tm => {
+      theme = tm || 'light'
+      applyTheme()
+    })
+
     // Стартовое поле
     addQueueItem()
 
@@ -1497,6 +1710,11 @@
         ipcRenderer.send('set-lang', lang)
         applyLang()
       })
+    })
+
+    // Тумблер темы
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      setTheme(theme === 'dark' ? 'light' : 'dark')
     })
 
     // ─── Очередь ─────────────────────────────────────────────────────────────
@@ -1532,26 +1750,36 @@
         }
       })
 
+      // pill-поле: input + «скачать»
+      const field = document.createElement('div')
+      field.className = 'queue-field'
+
+      const dlBtn = document.createElement('button')
+      dlBtn.className = 'btn-row-download'
+      dlBtn.setAttribute('data-i18n', 'btn-row-download')
+      dlBtn.textContent = t('btn-row-download')
+      dlBtn.addEventListener('click', () => startDownload([entry]))
+
+      field.appendChild(input)
+      field.appendChild(dlBtn)
+
+      // Хвостовая кнопка: × (удалить) для строк выше последней, + (добавить) на последней
       const removeBtn = document.createElement('button')
       removeBtn.className = 'btn-remove'
-      removeBtn.textContent = '×'
-      removeBtn.style.visibility = queueItems.length === 0 ? 'hidden' : 'visible'
-      removeBtn.addEventListener('click', () => removeQueueItem(item, entry))
+      removeBtn.addEventListener('click', () => {
+        if (removeBtn.dataset.role === 'add') addQueueItem()
+        else removeQueueItem(item, entry)
+      })
 
       item.appendChild(statusEl)
-      item.appendChild(input)
+      item.appendChild(field)
       item.appendChild(removeBtn)
       queueList.appendChild(item)
 
-      const entry = { el: item, input, statusEl, removeBtn }
+      const entry = { el: item, input, statusEl, removeBtn, dlBtn }
       queueItems.push(entry)
 
-      // Показываем крестик у первой ссылки когда добавили вторую
-      if (queueItems.length === 2) {
-        queueItems[0].removeBtn.style.visibility = 'visible'
-      }
-
-      updateAddBtn()
+      updateRowControls()
       // Фокус только на первое поле при запуске, остальные — всегда
       if (queueItems.length === 1) {
         setTimeout(() => input.focus(), 100)
@@ -1563,23 +1791,35 @@
     function removeQueueItem(itemEl, entry) {
       queueList.removeChild(itemEl)
       queueItems = queueItems.filter(e => e !== entry)
-      // Перенумеровываем
+      // Перенумеровываем ожидающие
       queueItems.forEach((e, i) => {
         if (e.statusEl.className.includes('waiting')) {
           e.statusEl.textContent = i + 1
         }
       })
-      // Если осталась одна — скрываем её крестик
-      if (queueItems.length === 1) {
-        queueItems[0].removeBtn.style.visibility = 'hidden'
-      }
-      updateAddBtn()
+      updateRowControls()
       // Если убрали все — добавляем пустое
       if (queueItems.length === 0) addQueueItem()
     }
 
-    function updateAddBtn() {
-      btnAdd.disabled = queueItems.length >= MAX_QUEUE
+    // Хвостовые кнопки строк (× / +) + видимость «скачать всё»
+    function updateRowControls() {
+      const n = queueItems.length
+      queueItems.forEach((e, i) => {
+        const isLast = i === n - 1
+        if (isLast && n < MAX_QUEUE) {
+          e.removeBtn.textContent = '+'
+          e.removeBtn.dataset.role = 'add'
+          e.removeBtn.style.visibility = 'visible'
+        } else {
+          e.removeBtn.textContent = '×'
+          e.removeBtn.dataset.role = 'remove'
+          // единственную строку удалять нельзя
+          e.removeBtn.style.visibility = n > 1 ? 'visible' : 'hidden'
+        }
+      })
+      // «скачать всё» — только при 2+ строках и не во время загрузки
+      btnStart.style.display = (n >= 2 && !uiBusy) ? '' : 'none'
     }
 
     function resetQueueStatuses() {
@@ -1597,8 +1837,6 @@
       e.statusEl.className = 'queue-status ' + st
       e.statusEl.textContent = st === 'active' ? '▶' : st === 'done' ? '✓' : st === 'error' ? '✗' : st === 'cancelled' ? '–' : (index + 1)
     }
-
-    btnAdd.addEventListener('click', addQueueItem)
 
     // Очистить все поля (оставить одно пустое)
     document.getElementById('btn-clear').addEventListener('click', () => {
@@ -1747,10 +1985,9 @@
     }
 
     function setDownloading(on) {
+      uiBusy = on
       btnStart.disabled = on
-      btnStart.style.display = on ? 'none' : ''
       btnCancel.style.display = on ? 'flex' : 'none'
-      btnAdd.disabled = on
       btnCookies.disabled = on
       const btnClear = document.getElementById('btn-clear')
       if (btnClear) btnClear.disabled = on
@@ -1767,7 +2004,9 @@
       queueItems.forEach(e => {
         e.input.disabled = on
         e.removeBtn.disabled = on
+        e.dlBtn.disabled = on
       })
+      updateRowControls()
     }
 
     // ─── Кнопка подробнее ────────────────────────────────────────────────────
@@ -1867,34 +2106,17 @@
 
     // ─── Запуск очереди ───────────────────────────────────────────────────────
 
-    btnStart.addEventListener('click', () => {
-      // Берём только те элементы у которых статус НЕ done
-      const toDownload = queueItems.filter(e => {
+    // Запуск скачивания для набора строк (одна строка → массив из 1 ссылки,
+    // «скачать всё» → все непустые/незавершённые). Логика очереди в main.js не меняется.
+    function startDownload(entries) {
+      if (uiBusy) return
+      const toDownload = entries.filter(e => {
         const isDone = e.statusEl.classList.contains('done')
         return e.input.value.trim() && !isDone
       })
       if (!toDownload.length) return
 
       const urls = toDownload.map(e => e.input.value.trim())
-
-      // Проверяем дубли — предупреждаем но не блокируем
-      const urlSet = new Set(urls)
-      if (urlSet.size !== urls.length) {
-        status.textContent = lang === 'ru' ? '⚠ Есть одинаковые ссылки — будут скачаны повторно' : '⚠ Duplicate links — will be downloaded again'
-        status.className = 'status info'
-        // Подсвечиваем дубли жёлтым
-        const seen = new Set()
-        toDownload.forEach(e => {
-          const val = e.input.value.trim()
-          if (seen.has(val)) e.input.style.borderColor = '#facc15'
-          seen.add(val)
-        })
-        // Продолжаем скачивание через паузу чтобы пользователь увидел предупреждение
-        setTimeout(() => {
-          ipcRenderer.send('download-queue', urls)
-        }, 1500)
-        return
-      }
 
       // Сохраняем ссылку на элементы очереди для обновления статусов
       window._activeQueue = toDownload
@@ -1905,8 +2127,29 @@
         e.statusEl.textContent = i + 1
       })
 
+      // Проверяем дубли — предупреждаем но не блокируем
+      const urlSet = new Set(urls)
+      if (urlSet.size !== urls.length) {
+        status.textContent = lang === 'ru' ? '⚠ Есть одинаковые ссылки — будут скачаны повторно' : '⚠ Duplicate links — will be downloaded again'
+        status.className = 'status info'
+        const seen = new Set()
+        toDownload.forEach(e => {
+          const val = e.input.value.trim()
+          if (seen.has(val)) e.input.style.borderColor = '#facc15'
+          seen.add(val)
+        })
+        // Продолжаем скачивание через паузу чтобы пользователь увидел предупреждение
+        setTimeout(() => ipcRenderer.send('download-queue', urls), 1500)
+        return
+      }
+
       // Отправляем в main — UI блокируем только после подтверждения
       ipcRenderer.send('download-queue', urls)
+    }
+
+    // «скачать всё» — все непустые незавершённые строки
+    btnStart.addEventListener('click', () => {
+      startDownload(queueItems.filter(e => !e.statusEl.classList.contains('done')))
     })
 
     btnCancel.addEventListener('click', () => {
@@ -1998,26 +2241,26 @@
       status.className = 'status success'
       setDownloading(false)
       btnCancel.disabled = false
-      // Подсвечиваем кнопку открыть папку
+      // Подсвечиваем кнопку открыть папку (залитая кнопка → временно зелёная заливка)
       const btnFolderBtn = document.getElementById('btn-folder')
-      btnFolderBtn.style.borderColor = '#4ade80'
-      btnFolderBtn.style.color = '#4ade80'
+      btnFolderBtn.style.background = '#16A34A'
+      btnFolderBtn.style.color = '#fff'
       setTimeout(() => {
-        btnFolderBtn.style.borderColor = ''
+        btnFolderBtn.style.background = ''
         btnFolderBtn.style.color = ''
       }, 5000)
       // Уведомление Windows
       if (Notification.permission === 'granted') {
         new Notification('Downloadash', {
           body: lang === 'ru' ? '✓ Все видео скачаны' : '✓ All videos downloaded',
-          icon: 'Logo_downloadash.svg'
+          icon: 'icon.png'
         })
       } else if (Notification.permission !== 'denied') {
         Notification.requestPermission().then(p => {
           if (p === 'granted') {
             new Notification('Downloadash', {
               body: lang === 'ru' ? '✓ Все видео скачаны' : '✓ All videos downloaded',
-              icon: 'Logo_downloadash.svg'
+              icon: 'icon.png'
             })
           }
         })
@@ -2229,9 +2472,6 @@
       if (hasUrls) playSound('snd_download')
     }, true)
 
-    // Добавить видео
-    document.getElementById('btn-add').addEventListener('click', () => playSound('snd_add_link'), true)
-
     // Очистить
     document.getElementById('btn-clear').addEventListener('click', () => playSound('snd_clean'), true)
 
@@ -2241,9 +2481,14 @@
     // Обновить куки
     document.getElementById('btn-cookies').addEventListener('click', () => playSound('snd_cookies'), true)
 
-    // Крестик удаления ссылки — вешаем через делегирование на queue-list
+    // Звуки строк очереди (делегирование): скачать / + добавить / × удалить
     document.getElementById('queue-list').addEventListener('click', (e) => {
-      if (e.target.closest('.btn-remove')) playSound('snd_close')
+      if (e.target.closest('.btn-row-download')) {
+        playSound('snd_download')
+      } else {
+        const rb = e.target.closest('.btn-remove')
+        if (rb) playSound(rb.dataset.role === 'add' ? 'snd_add_link' : 'snd_close')
+      }
     }, true)
 
     // Звук при закрытии окна
