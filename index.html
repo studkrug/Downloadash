@@ -505,15 +505,40 @@
     /* ─── Качество и формат ─── */
     .quality-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 24px;
     }
+
+    .quality-select {
+      flex: 1;
+      min-width: 0;
+      height: 46px;
+      padding: 0 44px 0 22px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
+      font-family: 'Geologica', sans-serif;
+      font-size: 15px;
+      font-weight: 300;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 18px center;
+      transition: background 0.2s;
+    }
+    .quality-select:hover { background: var(--accent-soft); }
+    .quality-select:disabled { opacity: 0.4; cursor: default; }
+    .quality-select option { background: var(--bg); color: var(--text); }
 
     /* ─── Дополнительные опции ─── */
     .options-row {
       display: flex;
-      gap: 16px;
-      margin-bottom: 16px;
+      gap: 26px;
+      margin-bottom: 24px;
       align-items: center;
       flex-wrap: wrap;
     }
@@ -521,76 +546,55 @@
     .option-check {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       cursor: pointer;
       user-select: none;
     }
 
+    /* чекбоксы как кружки-радио: обводка акцентом, заливка при активном */
     .option-check input[type=checkbox] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
+      appearance: none;
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      background: transparent;
       cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
     }
+    .option-check input[type=checkbox]:checked { background: var(--accent); }
+    .option-check input[type=checkbox]:disabled { opacity: 0.4; cursor: default; }
 
     .option-check span {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-sub);
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--text);
       transition: color 0.2s;
     }
-    .option-check:hover span { color: var(--text); }
 
     .audio-format-select {
-      height: 28px;
-      padding: 0 10px;
-      padding-right: 24px;
-      background: rgba(232,201,122,0.06);
-      border: 1px solid rgba(232,201,122,0.2);
-      border-radius: 8px;
-      color: rgba(232,201,122,0.7);
+      height: 38px;
+      padding: 0 34px 0 16px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      border-radius: var(--pill);
+      color: var(--text);
       font-family: 'Geologica', sans-serif;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 14px;
+      font-weight: 300;
       cursor: pointer;
       outline: none;
       appearance: none;
       -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23E8C97A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23F2572B' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 8px center;
+      background-position: right 12px center;
       display: none;
     }
     .audio-format-select.visible { display: block; }
-    .audio-format-select option { background: #242424; color: #f0f0f0; }
-    .quality-select {
-      flex: 1;
-      height: 40px;
-      padding: 0 14px;
-      padding-right: 32px;
-      background: rgba(232,201,122,0.06);
-      border: 1px solid rgba(232,201,122,0.25);
-      border-radius: var(--radius);
-      color: rgba(232,201,122,0.8);
-      font-family: 'Geologica', sans-serif;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23E8C97A' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 12px center;
-      transition: border-color 0.2s, color 0.2s, background 0.2s;
-    }
-    .quality-select:hover {
-      border-color: rgba(232,201,122,0.5);
-      color: rgba(232,201,122,1);
-      background-color: rgba(232,201,122,0.1);
-    }
-    .quality-select:disabled { opacity: 0.4; cursor: default; }
-    .quality-select option { background: #242424; color: #f0f0f0; }
+    .audio-format-select option { background: var(--bg); color: var(--text); }
 
     /* ─── Прогресс ─── */
     .progress-block {
