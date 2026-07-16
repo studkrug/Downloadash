@@ -934,9 +934,9 @@
     .onboarding-overlay.hidden { display: none; }
 
     .onboarding-modal {
-      background: #1e1e1e;
-      border: 1px solid #333;
-      border-radius: 20px;
+      background: var(--bg);
+      border: 1.5px solid var(--accent);
+      border-radius: 24px;
       width: 620px;
       padding: 36px 44px 32px;
       position: relative;
@@ -950,15 +950,15 @@
       right: 20px;
       background: none;
       border: none;
-      color: rgba(255,255,255,0.2);
+      color: var(--text-muted);
       font-family: 'Geologica', sans-serif;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 400;
       cursor: pointer;
       letter-spacing: 0.05em;
       transition: color 0.2s;
     }
-    .onboarding-skip:hover { color: rgba(255,255,255,0.5); }
+    .onboarding-skip:hover { color: var(--text); }
 
     .onboarding-step { display: none; flex-direction: column; gap: 12px; height: 240px; }
     .onboarding-step.active { display: flex; }
@@ -982,19 +982,20 @@
     .onboarding-desc strong { color: var(--text); font-weight: 600; }
 
     .onboarding-tip {
-      background: rgba(246,82,46,0.08);
-      border: 1px solid rgba(246,82,46,0.2);
-      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
       padding: 10px 14px;
       font-size: 12px;
-      color: rgba(246,82,46,0.9);
+      color: var(--accent);
       line-height: 1.6;
     }
+    .onboarding-tip strong { color: var(--accent); }
 
     .onboarding-tip-neutral {
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
       padding: 10px 14px;
       font-size: 12px;
       color: var(--text-sub);
@@ -1013,7 +1014,7 @@
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: rgba(255,255,255,0.15);
+      background: var(--border);
       transition: background 0.2s, width 0.2s;
     }
     .onboarding-dot.active {
@@ -1037,30 +1038,30 @@
     .onboarding-back {
       height: 48px;
       background: none;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: var(--radius);
-      color: var(--text-muted);
+      border: 1.5px solid var(--border);
+      border-radius: var(--pill);
+      color: var(--text-sub);
       font-family: 'Geologica', sans-serif;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 400;
       cursor: pointer;
       transition: border-color 0.2s, color 0.2s;
     }
-    .onboarding-back:hover { border-color: rgba(255,255,255,0.3); color: var(--text); }
+    .onboarding-back:hover { border-color: var(--accent); color: var(--accent); }
 
     .onboarding-next {
       height: 48px;
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       border: none;
-      border-radius: var(--radius);
+      border-radius: var(--pill);
       font-family: 'Geologica', sans-serif;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 500;
       cursor: pointer;
       transition: opacity 0.15s;
     }
-    .onboarding-next:hover { opacity: 0.88; }
+    .onboarding-next:hover { opacity: 0.9; }
 
     /* Кнопка справки в шапке */
     /* Кнопка справки в шапке */
@@ -2225,12 +2226,12 @@
       status.className = 'status success'
       setDownloading(false)
       btnCancel.disabled = false
-      // Подсвечиваем кнопку открыть папку
+      // Подсвечиваем кнопку открыть папку (залитая кнопка → временно зелёная заливка)
       const btnFolderBtn = document.getElementById('btn-folder')
-      btnFolderBtn.style.borderColor = '#4ade80'
-      btnFolderBtn.style.color = '#4ade80'
+      btnFolderBtn.style.background = '#3FB56B'
+      btnFolderBtn.style.color = '#fff'
       setTimeout(() => {
-        btnFolderBtn.style.borderColor = ''
+        btnFolderBtn.style.background = ''
         btnFolderBtn.style.color = ''
       }, 5000)
       // Уведомление Windows
