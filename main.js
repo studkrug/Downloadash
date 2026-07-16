@@ -139,6 +139,15 @@ ipcMain.on('set-lang', (event, lang) => {
   saveSettings(settings)
 })
 
+// ─── Тема (light / dark) ────────────────────────────────────────────────────────
+
+ipcMain.handle('get-theme', () => settings.theme || 'light')
+
+ipcMain.on('set-theme', (event, theme) => {
+  settings.theme = theme
+  saveSettings(settings)
+})
+
 ipcMain.handle('get-onboarding-done', () => settings.onboardingDone || false)
 
 ipcMain.on('set-onboarding-done', () => {

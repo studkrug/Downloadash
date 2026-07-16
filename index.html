@@ -3,25 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <title>Downloadash</title>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* Ragick — вордмарк и заголовки разделов (капс, широкий трекинг) */
+    @font-face {
+      font-family: 'Ragick';
+      src: url('ragick.otf') format('opentype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #000000;
-      --card: #242424;
-      --border: #2e2e2e;
-      --accent: #EF3E2C;
-      --text: #FDFDFD;
-      --text-muted: #6b6b6b;
-      --text-sub: #999;
+      /* ─── Светлая тема (по умолчанию) ─── */
+      --bg: #DEDEDE;
+      --text: #171717;
+      --accent: #F2572B;
+      --secondary: #4D4D4D;
+
+      /* производные токены */
+      --on-accent: #DEDEDE;               /* текст на заливке акцентом */
+      --surface: rgba(23,23,23,0.04);     /* лёгкая подложка полей */
+      --border: rgba(23,23,23,0.22);      /* нейтральная обводка */
+      --text-sub: #4D4D4D;
+      --text-muted: rgba(23,23,23,0.42);
+      --card: rgba(23,23,23,0.02);
+      --accent-soft: rgba(242,87,43,0.10);
+
       --radius: 14px;
+      --pill: 999px;
+    }
+
+    /* ─── Тёмная тема (инверсия через тумблер) ─── */
+    [data-theme="dark"] {
+      --bg: #171717;
+      --text: #DEDEDE;
+      --accent: #F2572B;
+      --secondary: #DEDEDE;
+
+      --on-accent: #171717;
+      --surface: rgba(222,222,222,0.05);
+      --border: rgba(222,222,222,0.20);
+      --text-sub: rgba(222,222,222,0.78);
+      --text-muted: rgba(222,222,222,0.45);
+      --card: rgba(222,222,222,0.03);
+      --accent-soft: rgba(242,87,43,0.14);
     }
 
     html, body {
       background: var(--bg);
       color: var(--text);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       -webkit-font-smoothing: antialiased;
     }
@@ -66,9 +102,10 @@
       gap: 20px;
     }
     .header-logo-text {
-      font-size: 40px;
-      font-weight: 800;
-      letter-spacing: 0.01em;
+      font-family: 'Ragick', 'Geologica', sans-serif;
+      font-size: 44px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       color: var(--text);
       line-height: 1;
@@ -93,7 +130,7 @@
       border-radius: 6px;
       padding: 3px 7px;
       font-size: 12px;
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-weight: 700;
       letter-spacing: 0.06em;
       cursor: pointer;
@@ -113,7 +150,7 @@
       border: 1px solid rgba(232,201,122,0.2);
       border-radius: 8px;
       padding: 4px 10px;
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 11px;
       font-weight: 600;
       color: rgba(232,201,122,0.5);
@@ -190,7 +227,7 @@
       border-radius: var(--radius);
       padding: 0 14px;
       height: 44px;
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       color: var(--text);
       outline: none;
@@ -255,7 +292,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -272,7 +309,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -289,7 +326,7 @@
       color: #fff;
       border: none;
       border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -305,7 +342,7 @@
       color: var(--accent);
       border: 1px solid var(--accent);
       border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -348,7 +385,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -372,7 +409,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -395,7 +432,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       color: var(--text-sub);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -451,7 +488,7 @@
       border: 1px solid rgba(232,201,122,0.2);
       border-radius: 8px;
       color: rgba(232,201,122,0.7);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -474,7 +511,7 @@
       border: 1px solid rgba(232,201,122,0.25);
       border-radius: var(--radius);
       color: rgba(232,201,122,0.8);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -563,7 +600,7 @@
       background: none;
       border: none;
       color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -791,7 +828,7 @@
       background: none;
       border: none;
       color: rgba(255,255,255,0.2);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
@@ -880,7 +917,7 @@
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: var(--radius);
       color: var(--text-muted);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
@@ -894,7 +931,7 @@
       color: #fff;
       border: none;
       border-radius: var(--radius);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -914,7 +951,7 @@
       border: 1px solid rgba(255,255,255,0.1);
       border-radius: 50%;
       color: rgba(255,255,255,0.3);
-      font-family: 'Manrope', sans-serif;
+      font-family: 'Geologica', sans-serif;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -1484,6 +1521,27 @@
     ipcRenderer.invoke('get-lang').then(l => {
       lang = l || 'ru'
       applyLang()
+    })
+
+    // ─── Тема (light / dark) ───────────────────────────────────────────────────
+    let theme = 'light'
+
+    function applyTheme() {
+      if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+      else document.documentElement.removeAttribute('data-theme')
+      const tt = document.getElementById('theme-toggle')
+      if (tt) tt.classList.toggle('on', theme === 'dark')
+    }
+
+    function setTheme(next) {
+      theme = next
+      ipcRenderer.send('set-theme', theme)
+      applyTheme()
+    }
+
+    ipcRenderer.invoke('get-theme').then(tm => {
+      theme = tm || 'light'
+      applyTheme()
     })
 
     // Стартовое поле
