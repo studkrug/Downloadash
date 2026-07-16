@@ -43,7 +43,7 @@ function createWindow() {
     resizable: true,
     minWidth: 900,
     minHeight: 600,
-    icon: path.join(app.getAppPath(), 'icon.ico'),
+    icon: path.join(app.getAppPath(), 'icon.png'),
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false
@@ -118,7 +118,7 @@ ipcMain.on('open-log', () => {
 // ─── Авторастяжка окна ────────────────────────────────────────────────────────
 
 const MIN_HEIGHT = 700
-const MAX_HEIGHT = 1000
+const MAX_HEIGHT = 950
 const WIN_WIDTH  = 1100
 
 ipcMain.on('resize-window', (event, contentHeight) => {
