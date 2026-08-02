@@ -142,7 +142,7 @@ ipcMain.on('set-lang', (event, lang) => {
 
 // ─── Тема (light / dark) ────────────────────────────────────────────────────────
 
-ipcMain.handle('get-theme', () => settings.theme || 'light')
+ipcMain.handle('get-theme', () => settings.theme || 'dark')
 
 ipcMain.on('set-theme', (event, theme) => {
   settings.theme = theme
