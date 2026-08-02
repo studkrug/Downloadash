@@ -16,7 +16,10 @@
       "Bash(node serve.js)",
       "mcp__visualize__read_me",
       "Bash(timeout 12 node_modules/electron/dist/electron.exe .)",
-      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'design: rebrand to Downloadash — black bg, EF3E2C accent, SVG logo *)"
+      "Bash(git -c 'user.name=Downloadash Dev' -c user.email=rustam2510@gmail.com commit -q -m 'design: rebrand to Downloadash — black bg, EF3E2C accent, SVG logo *)",
+      "Bash(npm run *)",
+      "Bash(awk '{print $5\"\\\\t\"$9}')",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\('appId:',p.build.appId\\);console.log\\('productName:',p.build.productName\\);console.log\\('publish:',JSON.stringify\\(p.build.publish\\)\\)\")"
     ]
   }
 }
