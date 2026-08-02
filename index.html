@@ -287,6 +287,13 @@
     .ob-next { border:none; border-radius:12px; background:var(--success); color:var(--success-ink); padding:12px 30px; cursor:pointer; font-family:var(--font); font-weight:700; font-size:14px; text-transform:uppercase; letter-spacing:.04em; }
     .ob-next:hover { filter:brightness(1.08); }
     .ob-lang { position:absolute; right:40px; bottom:16px; font-size:13px; }
+    .ob-preview { opacity:.42; pointer-events:none; margin-top:20px; }
+    .ob-preview .lbl { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
+    .ob-preview .r { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .ob-preview .desc { color:var(--text-dim); font-weight:200; font-size:14px; }
+    .ob-preview .ctrl { display:flex; gap:8px; flex-shrink:0; }
+    .ob-preview .chip { border:1px solid var(--border); border-radius:10px; padding:9px 14px; font-size:12px; color:var(--text-dim); display:flex; align-items:center; gap:8px; background:var(--surface-2); }
+    .ob-preview .chip svg { width:13px; height:13px; }
 
     /* Легалы-модалка */
     .doc-overlay { position:fixed; inset:0; z-index:320; display:none; align-items:center; justify-content:center; background:rgba(10,10,10,.6); backdrop-filter:blur(6px); }
@@ -541,13 +548,23 @@
         <div class="ob-step" data-step="1">
           <div class="ob-title"><span data-i18n="ob2-t1">Ссылка</span><span class="chev">›</span><span data-i18n="ob2-t2">Скачать</span></div>
           <div class="ob-desc" data-i18n="ob2-desc"></div>
-          <div class="ob-inline-field"><span class="n">01</span><span class="p" data-i18n="ob2-field">Вставьте ссылку на видео…</span><span class="s" data-i18n="btn-row-download">скачать</span></div>
+          <div class="ob-inline-field"><span class="n">01</span><span class="p" data-i18n="ob2-field">Вставьте ссылку на видео…</span><span class="s" data-i18n="btn-row-download">скачать</span><span class="s" style="padding-left:0">+</span></div>
           <div class="ob-desc" data-i18n="ob2-desc2"></div>
         </div>
         <!-- 3 -->
         <div class="ob-step" data-step="2">
           <div class="ob-title" data-i18n="ob3-t">Обновите куки</div>
           <div class="ob-desc" data-i18n="ob3-desc"></div>
+          <div class="ob-preview">
+            <div class="lbl" data-i18n="label-browser">Браузер и куки</div>
+            <div class="r">
+              <span class="desc" data-i18n="browser-desc">Откуда брать авторизацию для сервисов?</span>
+              <span class="ctrl">
+                <span class="chip"><span data-i18n="browser-auto">Авто</span> <span style="font-size:10px">▾</span></span>
+                <span class="chip"><span data-i18n="btn-update">Обновить</span> <svg><use href="#i-refresh"/></svg></span>
+              </span>
+            </div>
+          </div>
         </div>
         <!-- 4 -->
         <div class="ob-step" data-step="3">

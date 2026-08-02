@@ -12,3 +12,4 @@ bin/
 youtube-cookies.txt
 *.log
 settings.json
+_verify.js
