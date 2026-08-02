@@ -905,8 +905,20 @@
       if (document.getElementById('onboarding-overlay')) updateOnboardingNav()
     }
 
+    // ─── Выпадающие списки: реестр и единое закрытие ──────────────────────────
+    // Панели вынесены в document.body (backdrop-filter на .dd создаёт containing
+    // block для fixed), поэтому dd.querySelector('.dd-panel') их НЕ находит —
+    // закрывать можно только через close() экземпляра.
+    var DROPDOWNS = []
+    function closeAllDropdowns(except){
+      for(var i=0;i<DROPDOWNS.length;i++){
+        if(DROPDOWNS[i].dd!==except) DROPDOWNS[i].close()
+      }
+    }
+
     // ─── Роутер экранов ────────────────────────────────────────────────────────
     function showScreen(name){
+      closeAllDropdowns()          // иначе панель висит поверх нового экрана
       document.querySelectorAll('.screen').forEach(s=> s.classList.toggle('active', s.id==='screen-'+name))
       document.querySelectorAll('.rail-btn').forEach(b=> b.classList.toggle('active', b.dataset.screen===name))
     }
@@ -981,9 +993,7 @@
         }
         function open(){
           if(dd.classList.contains('is-disabled')) return
-          var others=document.querySelectorAll('.dd.is-open')
-          for(var i=0;i<others.length;i++){ if(others[i]!==dd){
-            others[i].classList.remove('is-open'); others[i].querySelector('.dd-panel').hidden=true } }
+          closeAllDropdowns(dd)
           dd.classList.add('is-open'); panel.hidden=false; place()
         }
         function close(){
@@ -1037,14 +1047,11 @@
         Object.defineProperty(dd,'disabled',{ get:function(){return dd.classList.contains('is-disabled')},
           set:function(v){ dd.classList.toggle('is-disabled', !!v); if(v) close() }, configurable:true })
         dd._repaint = paint
+        DROPDOWNS.push({ dd:dd, close:close })
         paint()
       })
       document.addEventListener('click', function(e){
-        if(!e.target.closest('.dd') && !e.target.closest('.dd-panel')){
-          var open=document.querySelectorAll('.dd.is-open')
-          for(var i=0;i<open.length;i++){
-            open[i].classList.remove('is-open'); open[i].querySelector('.dd-panel').hidden=true }
-        }
+        if(!e.target.closest('.dd') && !e.target.closest('.dd-panel')) closeAllDropdowns()
       })
     }
     initDropdowns()
