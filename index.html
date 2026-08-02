@@ -20,7 +20,8 @@
       --bg-top:#363636;                    /* rgb(59) — верх макета */
       --bg-bot:#232323;                    /* rgb(40) — низ макета  */
       --rail-bg:#242424;                   /* rgb(36) — тело рейки  */
-      --glass:rgba(255,255,255,.045);      /* базовое стекло (замер α≈0.045) */
+      --glass:rgba(217,217,217,.1);         /* Figma: rgba(217,217,217,.2) @ opacity .5 */
+      --glass-primary:rgba(167,229,65,.2);  /* Figma: заливка первичной кнопки — настоящая прозрачность */
       --glass-2:rgba(255,255,255,.075);    /* стекло поплотнее: hover/активное */
       --border:rgba(255,255,255,.10);
       --border-strong:rgba(255,255,255,.18);
@@ -28,7 +29,7 @@
       --success:#A2E534;                   /* лаймовый текст/акцент */
       --primary-fill:#475133;              /* rgb(71,84,51) — заливка «Скачать» */
       --primary-fill-hi:#525E3B;
-      --success-row:rgba(152,182,100,.50);  /* строка «скачано» → ~rgb(107,122,83) */
+      --success-row:rgba(162,229,52,.25);  /* строка «скачано» → ~rgb(107,122,83) */
       --danger:#EF3E2C;
       --danger-row:rgba(185,101,93,.50);    /* строка «ошибка» → ~rgb(122,82,79) */
       --active:rgba(255,255,255,.12);
@@ -43,13 +44,14 @@
     /* ─── Светлая тема (производная, ниже приоритет) ─── */
     [data-theme="light"] {
       color-scheme:light;
-      --bg-top:#E8E8E8; --bg-bot:#CFCFCF; --rail-bg:#DDDDDD;
+      --bg-top:#E8E8E8; --bg-bot:#CFCFCF; --rail-bg:#DEDEDE;   /* Figma light */
       --glass:rgba(255,255,255,.55); --glass-2:rgba(255,255,255,.80);
       --border:rgba(23,23,23,.12); --border-strong:rgba(23,23,23,.22);
       --text:#171717; --text-dim:#5E5E5E;
       --success:#4E9200; --primary-fill:#C7DFA0; --primary-fill-hi:#D3E7B2;
       --success-row:rgba(91,168,0,.30); --danger:#D62818; --danger-row:rgba(214,40,24,.24);
-      --active:rgba(23,23,23,.12); --hover:rgba(23,23,23,.06); --rail-active:rgba(23,23,23,.16);
+      --active:rgba(23,23,23,.12); --hover:rgba(23,23,23,.06);
+      --rail-active:rgba(37,35,38,.2);      /* Figma light */
     }
 
     html, body { height:100%; }
@@ -142,18 +144,42 @@
     .pf { width:16px; height:16px; opacity:.55; object-fit:contain; }
     [data-theme="light"] .pf { filter:invert(1); }
 
-    /* Сегментированный тумблер темы (sun|moon) — капсула (--pill) */
-    .theme-seg {
-      display:flex; border-radius:var(--pill); padding:3px; gap:2px;
-      background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
-      border:1px solid var(--border); box-shadow:inset 0 1px 0 rgba(255,255,255,.07);
+    /* Тумблер темы по Figma (118×59 → 60×30, k=0.5085):
+       рамка rgba(217,217,217,.2)@op.5 → эквивалент .1 (чтобы не гасить детей),
+       трек #252326@op.5, бегунок #252326 + внешняя drop-shadow,
+       иконки #DEDEDE: неактивная .5, активная .8. */
+    .theme-toggle {
+      position:relative; width:60px; height:30px; border-radius:9.4px; flex-shrink:0;
+      background:rgba(217,217,217,.1);
+      backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      display:flex; align-items:center; padding:0;
     }
-    .theme-seg button { width:27px; height:22px; border:none; border-radius:var(--pill); background:none; color:var(--text-dim); cursor:pointer; display:flex; align-items:center; justify-content:center; }
-    .theme-seg button svg { width:13px; height:13px; }
-    .theme-seg button.on { background:var(--glass-2); color:var(--text); }
+    .tt-track {
+      position:absolute; left:2.45px; right:2.45px; top:1.9px; bottom:1.9px;
+      border-radius:8.25px; background:rgba(37,35,38,.5);
+      box-shadow:inset 0 1.5px 1.5px rgba(0,0,0,.25);
+    }
+    .tt-knob {
+      position:absolute; left:0; top:0; width:26.2px; height:26.2px;
+      border-radius:8.25px; background:#252326;
+      filter:drop-shadow(0 1.5px 1.5px rgba(0,0,0,.25));
+      transition:transform .18s ease;
+    }
+    .theme-toggle.is-dark .tt-knob { transform:translateX(28.9px); }
+    .tt-btn {
+      position:relative; z-index:2; flex:1; height:100%; border:none; background:none;
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
+      color:#DEDEDE; opacity:.5; padding:0; transition:opacity .15s;
+    }
+    .tt-btn.on { opacity:.8; }
+    .tt-btn svg { width:13px; height:13px; }
 
-    /* ─── Экраны — колонка контента: макет x215..1011 (w796) ─── */
-    .screens { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:70px 8.1% 20px 19.5%; }
+    /* ─── Экраны — колонка контента ────────────────────────────────────────
+       Отступы симметричные и фиксированные (89px = 8.1% от макетных 1100).
+       Центрирование даёт .screen (max-width + margin:0 auto) — оно не зависит
+       от ширины окна. Асимметричные проценты уводили контент вбок на широких
+       окнах: центр колонки был жёстко на 55.7% ширины. */
+    .screens { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:70px 89px 20px 89px; }
     .screens::-webkit-scrollbar { width:6px; }
     .screens::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:var(--pill); }
     .screen { display:none; width:100%; max-width:796px; margin:0 auto; }
@@ -169,14 +195,14 @@
        + СВЕТЯЩИЙСЯ лаймовый текст (не наоборот). Радиус ≈10–11px → var(--radius),
        это НЕ капсула. Вторичная: стекло rgb(81) над фоном + текст rgb(204). */
     .btn-pill {
-      border:1px solid rgba(162,229,52,.32); border-radius:var(--radius);
-      background:var(--primary-fill); color:var(--success);
+      border:none; border-radius:var(--radius);
+      background:var(--glass-primary);      /* настоящая прозрачность, не подобранный сплошной */
+      backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      color:var(--success);
       font-family:var(--font); font-weight:700; font-size:14px; letter-spacing:.04em; text-transform:uppercase;
       padding:11px 30px; cursor:pointer; transition:.15s;
-      text-shadow:0 0 12px rgba(162,229,52,.65), 0 0 3px rgba(162,229,52,.5);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 6px 18px rgba(0,0,0,.28);
     }
-    .btn-pill:hover { background:var(--primary-fill-hi); }
+    .btn-pill:hover { background:rgba(167,229,65,.3); }
     .btn-pill:disabled { opacity:.45; cursor:default; }
     .btn-secondary {
       border:1px solid var(--border); border-radius:var(--radius);
@@ -203,12 +229,15 @@
       height:40px; border-radius:var(--radius); background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); border:1px solid var(--border);
       overflow:hidden;
     }
-    .qrow.st-empty .qfield { border-style:dashed; border-color:var(--border-strong); background:transparent; }
+    /* Пустая строка в макете — обычная заливка + приглушённый чип «скачать»
+       (зум Downloadash_v2_01.png: поле 70 при фоне 55, чип 65.5, текст «скачать»). */
+    .qrow.st-empty .qslot { opacity:.5; cursor:default; }
     /* заливка-прогресс слева направо */
-    .qfill { position:absolute; inset:0 auto 0 0; width:0; background:var(--success-row); transition:width .25s; z-index:0; }
+    .qfill { position:absolute; inset:0 auto 0 0; width:0; background:var(--success-row); border-radius:0; transition:width .25s; z-index:0; }
     .qrow.st-done  .qfill { width:100%; background:var(--success-row); }
     .qrow.st-error .qfill { width:100%; background:var(--danger-row); }
-    .qnum { position:relative; z-index:1; width:46px; text-align:center; color:var(--text-dim); font-family:var(--font-mono); font-size:15px; flex-shrink:0; }
+    .qnum { background:var(--glass); border-radius:var(--radius) 0 0 var(--radius);
+      position:relative; z-index:1; width:64px; text-align:center; color:var(--text-dim); font-family:var(--font-mono); font-size:15px; flex-shrink:0; }
     .qinput {
       position:relative; z-index:1; flex:1; min-width:0; background:none; border:none; outline:none;
       color:var(--text); font-family:var(--font); font-weight:300; font-size:15px; padding:0 8px 0 0;
@@ -225,6 +254,9 @@
     }
     .qslot:hover { color:var(--text); }
     .qslot.pct { color:var(--text); font-family:var(--font-mono); cursor:default; }
+    /* Чип справа виден во всех состояниях: rgba(37,35,38,.2)@op.8 == .16 */
+    .qslot { background:rgba(37,35,38,.16); border-radius:0 var(--radius) var(--radius) 0; }
+    .qslot.pct svg { opacity:.5; }
     .qslot.done { color:var(--success); cursor:default; }
     .qslot.err  { color:var(--danger); cursor:default; }
     .qslot svg { width:16px; height:16px; }
@@ -259,15 +291,62 @@
       background-repeat:no-repeat; background-position:right 14px center;
     }
     .sel:disabled { opacity:.45; cursor:default; }
+    /* Чекбокс по Figma (компонент 80×80 → 44×44, k=0.55):
+       рамка  rgba(217,217,217,.2), opacity .5, radius 25*k≈14
+       панель 70*k≈38.5, #A2E534, opacity .5, inset 0 2px 2px rgba(0,0,0,.25), radius 22.5*k≈12
+       Галочки в макете нет — состояние читается появлением зелёной панели. */
     .toggle-sq {
-      width:44px; height:44px; border-radius:var(--radius); border:1px solid var(--border);
-      background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); cursor:pointer; transition:.15s; display:flex; align-items:center; justify-content:center;
+      width:44px; height:44px; border-radius:14px;
+      background:rgba(217,217,217,.2); opacity:.5;
+      backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      cursor:pointer; transition:.15s; display:flex; align-items:center; justify-content:center;
     }
-    .toggle-sq .chk { width:20px; height:20px; color:var(--success); opacity:0; transition:.15s; }
-    .toggle-sq.on { background:rgba(0,0,0,.34); border-color:var(--border-strong);
-      box-shadow:inset 0 2px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
-    .toggle-sq.on .chk { opacity:1; }
+    .toggle-sq .panel {
+      width:38.5px; height:38.5px; border-radius:var(--radius);
+      background:#A2E534; opacity:.5;
+      box-shadow:inset 0 2px 2px rgba(0,0,0,.25);
+      visibility:hidden;
+    }
+    .toggle-sq.on .panel { visibility:visible; }
+    /* Figma дал рамку только под тёмную тему: rgba(217,217,217,.2) на светлом
+       фоне сливается. Светлый вариант — по образцу --active (rgba(23,23,23,.12)). */
+    [data-theme="light"] .toggle-sq { background:rgba(23,23,23,.22); }
     .toggle-sq input { display:none; }
+
+
+    /* --- Кастомный выпадающий список (замена нативного <select>) ------------
+       Figma: панель rgba(217,217,217,.2)@op.5 -> var(--glass) (общий рецепт),
+       radius 25*k ~ 14; строки Geologica uppercase #DEDEDE, невыбранные .5,
+       выбранная 1 + галочка i-check цвета var(--success);
+       разделитель 3px #DEDEDE @ .25 -> 2px под наш масштаб. */
+    .dd {
+      position:relative; display:inline-flex; align-items:center; gap:12px;
+      height:44px; padding:0 16px; border-radius:14px;
+      background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      color:var(--text); font-family:var(--font); font-size:14px;
+      cursor:pointer; user-select:none; outline:none; white-space:nowrap;
+    }
+    .dd.is-disabled { opacity:.45; pointer-events:none; }
+    .dd-value { text-transform:uppercase; letter-spacing:.02em; }
+    .dd-arrow { width:12px; height:8px; margin-left:auto; color:var(--text-dim); transition:transform .15s; }
+    .dd.is-open .dd-arrow { transform:rotate(180deg); }
+    .dd-panel {
+      position:fixed; z-index:200;   /* fixed: .screens имеет overflow-y:auto и обрезал бы панель */
+      background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      border-radius:14px; padding:6px; box-shadow:0 18px 44px rgba(0,0,0,.42);
+    }
+    .dd-panel[hidden] { display:none; }
+    .dd-opt {
+      display:flex; align-items:center; gap:12px; padding:9px 12px;
+      border-radius:var(--radius); color:#DEDEDE; text-transform:uppercase;
+      font-size:13px; opacity:.5; cursor:pointer;
+    }
+    [data-theme="light"] .dd-opt { color:#171717; }
+    .dd-opt:hover, .dd-opt.is-active { background:var(--hover); }
+    .dd-opt.sel { opacity:1; }
+    .dd-check { width:14px; height:14px; margin-left:auto; color:var(--success); visibility:hidden; flex-shrink:0; }
+    .dd-opt.sel .dd-check { visibility:visible; }
+    .dd-sep { height:2px; background:#DEDEDE; opacity:.25; margin:5px 10px; border-radius:2px; }
 
     /* ─── Настройки ─── */
     .set-row { display:flex; align-items:center; gap:20px; padding:22px 0; }
@@ -366,14 +445,14 @@
     .ob-back { background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); border:1px solid var(--border); color:var(--text); border-radius:var(--radius); padding:12px 26px; cursor:pointer; font-family:var(--font); font-size:14px; text-transform:uppercase; letter-spacing:.04em; }
     .ob-back:hover { background:var(--active); }
     .ob-next {
-      border:1px solid rgba(162,229,52,.32); border-radius:var(--radius);
-      background:var(--primary-fill); color:var(--success);
+      border:none; border-radius:var(--radius);
+      background:var(--glass-primary);
+      backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+      color:var(--success);
       padding:12px 30px; cursor:pointer; font-family:var(--font); font-weight:700; font-size:14px;
       text-transform:uppercase; letter-spacing:.04em;
-      text-shadow:0 0 12px rgba(162,229,52,.65), 0 0 3px rgba(162,229,52,.5);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 6px 18px rgba(0,0,0,.28);
     }
-    .ob-next:hover { background:var(--primary-fill-hi); }
+    .ob-next:hover { background:rgba(167,229,65,.3); }
     .ob-lang { position:absolute; right:40px; bottom:16px; font-size:13px; }
     .ob-preview { opacity:.42; pointer-events:none; margin-top:20px; }
     .ob-preview .lbl { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
@@ -405,6 +484,20 @@
       background:linear-gradient(180deg, rgba(255,255,255,.90), rgba(255,255,255,.78)), rgba(240,240,240,.85);
     }
     [data-theme="light"] .ob-overlay, [data-theme="light"] .doc-overlay { background:rgba(190,190,190,.45); }
+
+    /* --- Светлая тема: точные значения Figma ------------------------------- */
+    [data-theme="light"] .dd { background:rgba(217,217,217,.5); color:#252326; }
+    [data-theme="light"] .dd-arrow { color:#252326; }
+    [data-theme="light"] .dd-panel { background:rgba(217,217,217,.5); }
+    [data-theme="light"] .qinput::placeholder { color:#252326; opacity:.5; }
+    [data-theme="light"] .btn-pill { background:rgba(167,229,65,.5); color:#69A900; }
+    [data-theme="light"] .btn-pill:hover { background:rgba(167,229,65,.65); }
+    [data-theme="light"] .ob-next { background:rgba(167,229,65,.5); color:#69A900; }
+    [data-theme="light"] .rail-btn { color:#252326; }
+    [data-theme="light"] .theme-toggle { background:rgba(37,35,38,.1); }
+    [data-theme="light"] .tt-track { background:#DEDEDE; }
+    [data-theme="light"] .tt-knob  { background:#DEDEDE; }
+    [data-theme="light"] .tt-btn   { color:#252326; }
   </style>
 </head>
 <body>
@@ -426,7 +519,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 16"/><path d="M4 20v-4h4"/></symbol>
@@ -458,9 +551,10 @@
         <img class="wordmark" src="header_logo.png" alt="DOWNLOADASH">
         <div class="topbar-right">
           <div class="platform-icons" id="pf-row"></div>
-          <div class="theme-seg" id="theme-seg">
-            <button data-theme-val="light" title="Светлая"><svg><use href="#i-sun"/></svg></button>
-            <button data-theme-val="dark" title="Тёмная"><svg><use href="#i-moon"/></svg></button>
+          <div class="theme-toggle" id="theme-seg">
+            <div class="tt-track"><span class="tt-knob"></span></div>
+            <button class="tt-btn" data-theme-val="light" title="Светлая"><svg><use href="#i-sun"/></svg></button>
+            <button class="tt-btn" data-theme-val="dark" title="Тёмная"><svg><use href="#i-moon"/></svg></button>
           </div>
         </div>
       </header>
@@ -513,11 +607,11 @@
               <span class="plabel" data-i18n="plabel-codec">Кодек</span>
             </div>
             <div class="param">
-              <label class="toggle-sq" id="toggle-audio"><input type="checkbox" id="chk-audio"><svg class="chk"><use href="#i-check"/></svg></label>
+              <label class="toggle-sq" id="toggle-audio"><input type="checkbox" id="chk-audio"><span class="panel"></span></label>
               <span class="plabel" data-i18n="chk-audio">Только аудио</span>
             </div>
             <div class="param">
-              <label class="toggle-sq" id="toggle-subs"><input type="checkbox" id="chk-subtitles"><svg class="chk"><use href="#i-check"/></svg></label>
+              <label class="toggle-sq" id="toggle-subs"><input type="checkbox" id="chk-subtitles"><span class="panel"></span></label>
               <span class="plabel" data-i18n="chk-subtitles">Субтитры</span>
             </div>
             <div class="param" id="audio-fmt-wrap" style="display:none">
@@ -568,9 +662,10 @@
           <div class="set-row">
             <div class="set-main"><div class="set-label" data-i18n="label-theme">Тема приложения</div></div>
             <div class="set-control">
-              <div class="seg" id="theme-seg-2">
-                <button data-theme-val="light"><svg><use href="#i-sun"/></svg></button>
-                <button data-theme-val="dark"><svg><use href="#i-moon"/></svg></button>
+              <div class="theme-toggle" id="theme-seg-2">
+                <div class="tt-track"><span class="tt-knob"></span></div>
+                <button class="tt-btn" data-theme-val="light"><svg><use href="#i-sun"/></svg></button>
+                <button class="tt-btn" data-theme-val="dark"><svg><use href="#i-moon"/></svg></button>
               </div>
             </div>
           </div>
@@ -806,6 +901,7 @@
       document.querySelectorAll('.qinput').forEach(i=> i.placeholder = t('ph-input'))
       document.querySelectorAll('.lang-btn').forEach(b=> b.classList.toggle('active', b.dataset.lang===lang))
       document.querySelectorAll('#lang-seg button').forEach(b=> b.classList.toggle('on', b.dataset.langVal===lang))
+      document.querySelectorAll('.dd').forEach(function(d){ if(d._repaint) d._repaint() })
       if (document.getElementById('onboarding-overlay')) updateOnboardingNav()
     }
 
@@ -834,6 +930,124 @@
         const j=i.cloneNode(); ob.appendChild(j)
       })
     })()
+
+
+    // --- Кастомный dropdown вместо нативного <select> -----------------------
+    // Нативные попапы Windows не стилизуются, поэтому <select> удаляются
+    // полностью. Новый элемент несёт тот же id и мимикрирует под API select:
+    // .value (get/set), .disabled (get/set) и событие 'change'.
+    function initDropdowns(){
+      document.querySelectorAll('select').forEach(function(sel){
+        var id=sel.id
+        var opts=[].slice.call(sel.options).map(function(o){
+          return {v:o.value, label:o.textContent, i18n:o.getAttribute('data-i18n')} })
+        var cur=sel.value || (opts[0]&&opts[0].v)
+
+        var dd=document.createElement('div')
+        dd.className='dd'; dd.id=id; dd.tabIndex=0; dd.setAttribute('role','listbox')
+        var val=document.createElement('span'); val.className='dd-value'
+        var NS='http://www.w3.org/2000/svg'
+        var arw=document.createElementNS(NS,'svg'); arw.setAttribute('class','dd-arrow'); arw.setAttribute('viewBox','0 0 12 8')
+        var pth=document.createElementNS(NS,'path')
+        pth.setAttribute('d','M1 1l5 5 5-5'); pth.setAttribute('fill','none')
+        pth.setAttribute('stroke','currentColor'); pth.setAttribute('stroke-width','1.5')
+        pth.setAttribute('stroke-linecap','round'); pth.setAttribute('stroke-linejoin','round')
+        arw.appendChild(pth)
+        var panel=document.createElement('div'); panel.className='dd-panel'; panel.hidden=true
+
+        function paint(){
+          var row=null
+          for(var i=0;i<panel.children.length;i++){
+            var r=panel.children[i]
+            var on = r.dataset.value===cur
+            r.classList.toggle('sel', on)
+            if(on) row=r
+          }
+          val.textContent = row ? row.querySelector('.dd-l').textContent : ''
+        }
+        function setVal(v, fire){
+          if(v===cur) return
+          cur=v; paint()
+          if(fire) dd.dispatchEvent(new Event('change'))
+        }
+        function place(){
+          var b=dd.getBoundingClientRect()
+          panel.style.width=Math.max(b.width, 150)+'px'
+          panel.style.left=b.left+'px'
+          panel.style.top='0px'; panel.style.bottom='auto'
+          var h=panel.offsetHeight
+          if(b.bottom+6+h <= window.innerHeight-8){ panel.style.top=(b.bottom+6)+'px' }
+          else { panel.style.top=Math.max(8, b.top-6-h)+'px' }   // не влезло вниз — вверх
+        }
+        function open(){
+          if(dd.classList.contains('is-disabled')) return
+          var others=document.querySelectorAll('.dd.is-open')
+          for(var i=0;i<others.length;i++){ if(others[i]!==dd){
+            others[i].classList.remove('is-open'); others[i].querySelector('.dd-panel').hidden=true } }
+          dd.classList.add('is-open'); panel.hidden=false; place()
+        }
+        function close(){
+          dd.classList.remove('is-open'); panel.hidden=true
+          for(var i=0;i<panel.children.length;i++) panel.children[i].classList.remove('is-active')
+        }
+
+        opts.forEach(function(o){
+          var row=document.createElement('div')
+          row.className='dd-opt'; row.dataset.value=o.v; row.setAttribute('role','option')
+          var lab=document.createElement('span'); lab.className='dd-l'; lab.textContent=o.label
+          if(o.i18n) lab.setAttribute('data-i18n', o.i18n)
+          var chk=document.createElementNS(NS,'svg'); chk.setAttribute('class','dd-check')
+          var use=document.createElementNS(NS,'use'); use.setAttribute('href','#i-check'); chk.appendChild(use)
+          row.appendChild(lab); row.appendChild(chk)
+          row.addEventListener('click', function(e){ e.stopPropagation(); setVal(o.v, true); close() })
+          panel.appendChild(row)
+        })
+
+        dd.appendChild(val); dd.appendChild(arw)
+        document.body.appendChild(panel)   // вне .dd: его backdrop-filter ломает position:fixed
+        sel.replaceWith(dd)
+
+        dd.addEventListener('click', function(){
+          if(dd.classList.contains('is-open')) close(); else open()
+        })
+        dd.addEventListener('keydown', function(e){
+          var rows=[].slice.call(panel.children)
+          if(e.key==='Escape'){ close(); return }
+          if(e.key==='Enter'||e.key===' '){
+            e.preventDefault()
+            if(!dd.classList.contains('is-open')){ open(); return }
+            var act=rows.filter(function(r){return r.classList.contains('is-active')})[0]
+            if(act) setVal(act.dataset.value, true)
+            close(); return
+          }
+          if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+            e.preventDefault()
+            if(!dd.classList.contains('is-open')) open()
+            var i=-1
+            rows.forEach(function(r,k){ if(r.classList.contains('is-active')) i=k })
+            if(i<0) rows.forEach(function(r,k){ if(r.dataset.value===cur) i=k })
+            i = e.key==='ArrowDown' ? Math.min(rows.length-1, i+1) : Math.max(0, i-1)
+            rows.forEach(function(r){ r.classList.remove('is-active') })
+            rows[i].classList.add('is-active')
+          }
+        })
+
+        Object.defineProperty(dd,'value',{ get:function(){return cur},
+          set:function(v){ setVal(v,false) }, configurable:true })
+        Object.defineProperty(dd,'disabled',{ get:function(){return dd.classList.contains('is-disabled')},
+          set:function(v){ dd.classList.toggle('is-disabled', !!v); if(v) close() }, configurable:true })
+        dd._repaint = paint
+        paint()
+      })
+      document.addEventListener('click', function(e){
+        if(!e.target.closest('.dd') && !e.target.closest('.dd-panel')){
+          var open=document.querySelectorAll('.dd.is-open')
+          for(var i=0;i<open.length;i++){
+            open[i].classList.remove('is-open'); open[i].querySelector('.dd-panel').hidden=true }
+        }
+      })
+    }
+    initDropdowns()
 
     // ─── DOM ───────────────────────────────────────────────────────────────────
     const log = document.getElementById('log')
@@ -877,6 +1091,7 @@
     function applyTheme(){
       document.documentElement.setAttribute('data-theme', theme)
       document.querySelectorAll('[data-theme-val]').forEach(b=> b.classList.toggle('on', b.dataset.themeVal===theme))
+      document.querySelectorAll('.theme-toggle').forEach(t=> t.classList.toggle('is-dark', theme==='dark'))
     }
     function setTheme(next){ theme=next; ipcRenderer.send('set-theme',theme); applyTheme() }
     ipcRenderer.invoke('get-theme').then(tm=>{ theme=(tm==='light'?'light':'dark'); applyTheme() })
@@ -908,6 +1123,7 @@
         if(v && isDuplicate(v,input)){ input.style.color='#facc15'; input.title=t('dup-warn') } else { input.style.color=''; input.title='' }
       })
       slot.addEventListener('click', ()=>{
+        if(entry.state==='empty') return
         if(entry.state==='queued') startDownload([entry])
         else if(entry.state==='active') ipcRenderer.send('cancel-download')
       })
@@ -942,7 +1158,7 @@
       else if(st==='active'){ s.className='qslot pct'; s.innerHTML='0% <svg><use href="#i-stop"/></svg>' }
       else if(st==='done'){ s.className='qslot done'; s.textContent=lang==='ru'?'скачано':'done' }
       else if(st==='error'){ s.className='qslot err'; s.textContent=lang==='ru'?'ошибка':'error' }
-      else { s.innerHTML='' } // empty
+      else { s.innerHTML=t('btn-row-download')+' <svg><use href="#i-arrow"/></svg>' } // empty: виден, неактивен
     }
 
     function updateRowControls(){
