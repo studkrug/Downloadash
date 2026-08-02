@@ -11,9 +11,18 @@ function isYouTubeUrl(url) {
   return /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\/.+/i.test(url)
 }
 
+// Валидация Instagram URL (посты /p/, reels /reel/, сторис /stories/, профили)
+// Instagram-экстрактор yt-dlp требует куки (sessionid): анонимный доступ
+// рейт-лимитится и часто упирается в raise_login_required. Домен добавлен
+// в поддерживаемые; куки прокидываются так же, как для YouTube (см. buildArgs).
+function isInstagramUrl(url) {
+  return /^https?:\/\/([a-z0-9-]+\.)*(instagram\.com|instagr\.am)\/.+/i.test(url)
+}
+
 // Валидация всех поддерживаемых источников
 function isSupportedUrl(url) {
   if (isYouTubeUrl(url)) return true
+  if (isInstagramUrl(url)) return true
   return /^https?:\/\/([a-z0-9-]+\.)*(vimeo\.com|vk\.com|vkvideo\.ru|pinterest\.[a-z.]+|pin\.it)\/.+/i.test(url)
 }
 
@@ -108,6 +117,9 @@ function buildFormatArg(settings, isYT) {
 // ctx: { ffmpeg, cookiesPath, downloadPath }
 function buildArgs(url, withCookies, settings, ctx) {
   const isYT = isYouTubeUrl(url)
+  const isIG = isInstagramUrl(url)
+  // Куки нужны для YouTube (резерв при ошибке) и для Instagram (фактически обязательны)
+  const needsCookies = isYT || isIG
 
   // Только аудио — универсально для всех источников
   if (settings.audioOnly) {
@@ -122,7 +134,7 @@ function buildArgs(url, withCookies, settings, ctx) {
       '--newline',
       url
     ]
-    if (withCookies && isYT) audioArgs.unshift('--cookies', ctx.cookiesPath)
+    if (withCookies && needsCookies) audioArgs.unshift('--cookies', ctx.cookiesPath)
     if (settings.subtitles) {
       audioArgs.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt')
     }
@@ -146,13 +158,14 @@ function buildArgs(url, withCookies, settings, ctx) {
     args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt')
   }
 
-  // Куки — только для YouTube (для остальных источников не нужны)
-  if (withCookies && isYT) args.unshift('--cookies', ctx.cookiesPath)
+  // Куки — для YouTube (резерв) и Instagram (обязательны). Для Vimeo/VK/Pinterest не нужны.
+  if (withCookies && needsCookies) args.unshift('--cookies', ctx.cookiesPath)
   return args
 }
 
 module.exports = {
   isYouTubeUrl,
+  isInstagramUrl,
   isSupportedUrl,
   buildYouTubeFormatArg,
   buildUniversalFormatArg,

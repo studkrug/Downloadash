@@ -39,10 +39,12 @@ let mainWindow = null
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100,
-    height: 700,
+    height: 720,
     resizable: true,
     minWidth: 900,
-    minHeight: 600,
+    minHeight: 620,
+    frame: false,                 // своя оконная оболочка (см. титульную область в index.html)
+    backgroundColor: '#121212',
     icon: path.join(app.getAppPath(), 'icon.png'),
     webPreferences: {
       nodeIntegration: true,
@@ -53,6 +55,15 @@ function createWindow() {
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   mainWindow.setMenu(null)
 }
+
+// ─── Свои кнопки окна (frame:false) ─────────────────────────────────────────────
+ipcMain.on('window-minimize', () => { if (mainWindow) mainWindow.minimize() })
+ipcMain.on('window-maximize', () => {
+  if (!mainWindow) return
+  if (mainWindow.isMaximized()) mainWindow.unmaximize()
+  else mainWindow.maximize()
+})
+ipcMain.on('window-close', () => { if (mainWindow) mainWindow.close() })
 
 // ─── Запуск ───────────────────────────────────────────────────────────────────
 
@@ -230,6 +241,19 @@ ipcMain.on('update-cookies', (event) => {
 
     proc.on('close', () => {
       const ok = fs.existsSync(COOKIES) && fs.statSync(COOKIES).size > 0
+
+      // «Обновить» заодно чистит кэш yt-dlp и удаляет логи — один клик, без отдельной кнопки
+      try {
+        const rm = spawn(YTDLP, ['--rm-cache-dir'], { detached: true, stdio: 'ignore' })
+        rm.unref()
+      } catch (e) {}
+      for (const logName of ['error.log', 'last-download.log']) {
+        try {
+          const lp = path.join(app.getPath('userData'), logName)
+          if (fs.existsSync(lp)) fs.unlinkSync(lp)
+        } catch (e) {}
+      }
+
       event.reply('cookies-result', {
         success: ok,
         message: ok ? 'ok:' + browser : 'fail:' + browser
