@@ -39,10 +39,12 @@ let mainWindow = null
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100,
-    height: 720,
+    height: 882,
     resizable: true,
-    minWidth: 900,
-    minHeight: 620,
+    // Минимумы = размеру макета: ниже него раскладка перестаёт совпадать с
+    // spec_v2/mockups (проценты отступов посчитаны от 1100x882).
+    minWidth: 1100,
+    minHeight: 882,
     frame: false,                 // своя оконная оболочка (см. титульную область в index.html)
     backgroundColor: '#121212',
     icon: path.join(app.getAppPath(), 'icon.png'),

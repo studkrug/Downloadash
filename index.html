@@ -30,7 +30,8 @@
       --success-row:rgba(152,182,100,.50);  /* строка «скачано» → ~rgb(107,122,83) */
       --danger:#EF3E2C;
       --danger-row:rgba(185,101,93,.50);    /* строка «ошибка» → ~rgb(122,82,79) */
-      --active:rgba(255,255,255,.12);      /* активная иконка рейки — нейтраль, НЕ акцент */
+      --active:rgba(255,255,255,.12);
+      --rail-active:rgba(255,255,255,.155);  /* подложка активного пункта -> rgb(70) на рейке rgb(36) */      /* активная иконка рейки — нейтраль, НЕ акцент */
       --hover:rgba(255,255,255,.07);
       --radius:12px;                       /* ЕДИНСТВЕННЫЙ радиус прямоугольных элементов */
       --pill:999px;                        /* ЕДИНСТВЕННЫЙ радиус капсул (сегменты, точки) */
@@ -46,7 +47,7 @@
       --text:#171717; --text-dim:#5E5E5E;
       --success:#4E9200; --primary-fill:#C7DFA0; --primary-fill-hi:#D3E7B2;
       --success-row:rgba(91,168,0,.30); --danger:#D62818; --danger-row:rgba(214,40,24,.24);
-      --active:rgba(23,23,23,.12); --hover:rgba(23,23,23,.06);
+      --active:rgba(23,23,23,.12); --hover:rgba(23,23,23,.06); --rail-active:rgba(23,23,23,.16);
     }
 
     html, body { height:100%; }
@@ -93,7 +94,10 @@
     .app { position:relative; display:flex; height:100vh; padding:38px 0 10px; }
 
     .rail {
-      position:absolute; left:12px; top:105px; width:45px; height:507px;
+      /* Рейка центрирована по вертикали: замер мокапов даёт центр 49.8% (708-окно)
+         и 51.5% (942-окно) — фиксированный top съезжает при смене высоты окна. */
+      position:absolute; left:12px; top:50%; transform:translateY(-50%);
+      width:45px; height:507px;
       background:var(--rail-bg); border-radius:var(--radius);
       border:1px solid var(--border);
       box-shadow:0 18px 50px rgba(0,0,0,.42);
@@ -104,10 +108,13 @@
       width:34px; height:34px; border-radius:var(--radius); border:none; background:none;
       color:var(--text); display:flex; align-items:center; justify-content:center;
       cursor:pointer; transition:.15s; -webkit-app-region:no-drag;
-      opacity:.25;                       /* неактивный раздел */
     }
-    .rail-btn:hover { opacity:.55; }
-    .rail-btn.active { opacity:.8; }     /* активный раздел */
+    /* Прозрачность — на иконке, а не на кнопке: иначе opacity гасит и подложку
+       активного пункта (замер макета: подложка rgb(70,69,71) на рейке rgb(37,35,38)). */
+    .rail-btn svg { opacity:.25; }          /* неактивный раздел */
+    .rail-btn:hover svg { opacity:.55; }
+    .rail-btn.active { background:var(--rail-active); }
+    .rail-btn.active svg { opacity:.8; }    /* активный раздел */
     .rail-btn svg { width:19px; height:19px; }
 
     .main { flex:1; min-width:0; display:flex; flex-direction:column; height:100%; }
