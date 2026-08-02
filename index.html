@@ -16,6 +16,7 @@
        фон — вертикальный градиент rgb(59)→rgb(40) + зерно (std 2.4–3.3),
        панели — стекло: фон +8..11 по яркости (α≈0.045), следует за градиентом. */
     :root {
+      color-scheme:dark;                   /* нативные <select>-попапы в тёмной палитре */
       --bg-top:#363636;                    /* rgb(59) — верх макета */
       --bg-bot:#232323;                    /* rgb(40) — низ макета  */
       --rail-bg:#242424;                   /* rgb(36) — тело рейки  */
@@ -41,6 +42,7 @@
     }
     /* ─── Светлая тема (производная, ниже приоритет) ─── */
     [data-theme="light"] {
+      color-scheme:light;
       --bg-top:#E8E8E8; --bg-bot:#CFCFCF; --rail-bg:#DDDDDD;
       --glass:rgba(255,255,255,.55); --glass-2:rgba(255,255,255,.80);
       --border:rgba(23,23,23,.12); --border-strong:rgba(23,23,23,.22);
@@ -72,6 +74,13 @@
     .app, .win-controls, .ob-overlay, .doc-overlay, #update-banner { position:relative; z-index:1; }
     .mono { font-family:var(--font-mono); font-feature-settings:"tnum"; }
 
+    /* ─── Drag-полоса окна ───────────────────────────────────────────────────
+       Только верхние 59px (до начала .topbar). Ниже — обычный интерактив. */
+    .drag-strip {
+      position:fixed; top:0; left:0; right:0; height:59px;
+      -webkit-app-region:drag; z-index:150;
+    }
+
     /* ─── Кнопки окна (frame:false) ───────────────────────────────────────────
        Макет: глифы в зоне x1018..1087, y4..20. Содержимое шапки — НИЖЕ (y59+),
        поэтому .win-controls занимает только свою полосу и не перекрывает шапку. */
@@ -95,8 +104,9 @@
 
     .rail {
       /* Рейка центрирована по вертикали: замер мокапов даёт центр 49.8% (708-окно)
-         и 51.5% (942-окно) — фиксированный top съезжает при смене высоты окна. */
-      position:absolute; left:12px; top:50%; transform:translateY(-50%);
+         и 51.5% (942-окно); 50.9% — внутри этого диапазона и одновременно даёт
+         зазор до футера 145 (тренд макетов). Фиксированный top съезжал при смене высоты. */
+      position:absolute; left:12px; top:50.9%; transform:translateY(-50%);
       width:45px; height:507px;
       background:var(--rail-bg); border-radius:var(--radius);
       border:1px solid var(--border);
@@ -143,7 +153,7 @@
     .theme-seg button.on { background:var(--glass-2); color:var(--text); }
 
     /* ─── Экраны — колонка контента: макет x215..1011 (w796) ─── */
-    .screens { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:70px 8.1% 12px 19.5%; }
+    .screens { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:70px 8.1% 20px 19.5%; }
     .screens::-webkit-scrollbar { width:6px; }
     .screens::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:var(--pill); }
     .screen { display:none; width:100%; max-width:796px; margin:0 auto; }
@@ -253,7 +263,10 @@
       width:44px; height:44px; border-radius:var(--radius); border:1px solid var(--border);
       background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); cursor:pointer; transition:.15s; display:flex; align-items:center; justify-content:center;
     }
-    .toggle-sq.on { background:var(--success); border-color:var(--success); }
+    .toggle-sq .chk { width:20px; height:20px; color:var(--success); opacity:0; transition:.15s; }
+    .toggle-sq.on { background:rgba(0,0,0,.34); border-color:var(--border-strong);
+      box-shadow:inset 0 2px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
+    .toggle-sq.on .chk { opacity:1; }
     .toggle-sq input { display:none; }
 
     /* ─── Настройки ─── */
@@ -301,7 +314,7 @@
     .about-foot { margin-top:34px; color:var(--text-dim); font-size:12px; font-weight:200; line-height:1.7; }
 
     /* ─── Футер ─── */
-    .footer-bar { display:flex; align-items:center; justify-content:space-between; padding:0 19px 8px 13px; flex-shrink:0; }
+    .footer-bar { display:flex; align-items:center; justify-content:space-between; padding:0 19px 0 13px; flex-shrink:0; }
     .lang-switch { display:flex; align-items:center; gap:6px; font-size:14px; }
     .lang-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; font-family:var(--font); font-size:14px; letter-spacing:.04em; padding:2px 4px; }
     .lang-btn.active { color:var(--text); }
@@ -413,12 +426,15 @@
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 16"/><path d="M4 20v-4h4"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 13v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></symbol>
   </svg>
+
+  <div class="drag-strip"></div>
 
   <!-- Кнопки окна -->
   <div class="win-controls">
@@ -497,11 +513,11 @@
               <span class="plabel" data-i18n="plabel-codec">Кодек</span>
             </div>
             <div class="param">
-              <label class="toggle-sq" id="toggle-audio"><input type="checkbox" id="chk-audio"></label>
+              <label class="toggle-sq" id="toggle-audio"><input type="checkbox" id="chk-audio"><svg class="chk"><use href="#i-check"/></svg></label>
               <span class="plabel" data-i18n="chk-audio">Только аудио</span>
             </div>
             <div class="param">
-              <label class="toggle-sq" id="toggle-subs"><input type="checkbox" id="chk-subtitles"></label>
+              <label class="toggle-sq" id="toggle-subs"><input type="checkbox" id="chk-subtitles"><svg class="chk"><use href="#i-check"/></svg></label>
               <span class="plabel" data-i18n="chk-subtitles">Субтитры</span>
             </div>
             <div class="param" id="audio-fmt-wrap" style="display:none">
@@ -1011,12 +1027,16 @@
       document.getElementById('toggle-audio').classList.toggle('on', document.getElementById('chk-audio').checked)
       document.getElementById('toggle-subs').classList.toggle('on', document.getElementById('chk-subtitles').checked)
     }
-    ;['quality-select','format-select','audio-format-select','chk-subtitles'].forEach(id=>
+    ;['quality-select','format-select','audio-format-select'].forEach(id=>
       document.getElementById(id).addEventListener('change', saveQualitySettings))
-    document.getElementById('toggle-subs').addEventListener('click', ()=>{ const c=document.getElementById('chk-subtitles'); c.checked=!c.checked; reflectToggles(); saveQualitySettings() })
-    document.getElementById('toggle-audio').addEventListener('click', ()=>{
-      const c=document.getElementById('chk-audio'); c.checked=!c.checked; reflectToggles()
-      const isA=c.checked
+    // Слушаем change самого чекбокса, а не click по <label>: label уже переключает
+    // вложенный input нативно, и ручной c.checked=!c.checked отменял это обратно.
+    document.getElementById('chk-subtitles').addEventListener('change', ()=>{
+      reflectToggles(); saveQualitySettings()
+    })
+    document.getElementById('chk-audio').addEventListener('change', ()=>{
+      const isA=document.getElementById('chk-audio').checked
+      reflectToggles()
       document.getElementById('audio-fmt-wrap').style.display=isA?'':'none'
       document.getElementById('quality-select').disabled=isA
       document.getElementById('format-select').disabled=isA
