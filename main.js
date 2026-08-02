@@ -52,16 +52,6 @@ function createWindow() {
   })
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   mainWindow.setMenu(null)
-
-  // Перехватываем закрытие — даём время сыграть звук
-  mainWindow.on('close', (e) => {
-    if (mainWindow._isUpdating) return // не блокируем при установке обновления
-    e.preventDefault()
-    mainWindow.webContents.send('play-close-sound')
-    setTimeout(() => {
-      mainWindow.destroy()
-    }, 800)
-  })
 }
 
 // ─── Запуск ───────────────────────────────────────────────────────────────────
