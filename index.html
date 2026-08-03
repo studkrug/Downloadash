@@ -22,13 +22,10 @@
       --rail-bg:#242424;                   /* rgb(36) — тело рейки  */
       --glass:rgba(217,217,217,.1);         /* Figma: rgba(217,217,217,.2) @ opacity .5 */
       --glass-primary:rgba(167,229,65,.2);  /* Figma: заливка первичной кнопки — настоящая прозрачность */
-      --glass-2:rgba(255,255,255,.075);    /* стекло поплотнее: hover/активное */
       --border:rgba(255,255,255,.10);
       --border-strong:rgba(255,255,255,.18);
       --text:#EDEDED; --text-dim:#9A9A9A;
       --success:#A2E534;                   /* лаймовый текст/акцент */
-      --primary-fill:#475133;              /* rgb(71,84,51) — заливка «Скачать» */
-      --primary-fill-hi:#525E3B;
       --success-row:rgba(162,229,52,.25);  /* строка «скачано» → ~rgb(107,122,83) */
       --danger:#EF3E2C;
       --danger-row:rgba(185,101,93,.50);    /* строка «ошибка» → ~rgb(122,82,79) */
@@ -45,10 +42,10 @@
     [data-theme="light"] {
       color-scheme:light;
       --bg-top:#E8E8E8; --bg-bot:#CFCFCF; --rail-bg:#DEDEDE;   /* Figma light */
-      --glass:rgba(255,255,255,.55); --glass-2:rgba(255,255,255,.80);
+      --glass:rgba(255,255,255,.55);
       --border:rgba(23,23,23,.12); --border-strong:rgba(23,23,23,.22);
       --text:#171717; --text-dim:#5E5E5E;
-      --success:#4E9200; --primary-fill:#C7DFA0; --primary-fill-hi:#D3E7B2;
+      --success:#4E9200;
       --success-row:rgba(91,168,0,.30); --danger:#D62818; --danger-row:rgba(214,40,24,.24);
       --active:rgba(23,23,23,.12); --hover:rgba(23,23,23,.06);
       --rail-active:rgba(37,35,38,.2);      /* Figma light */
@@ -283,14 +280,9 @@
     .params { display:flex; align-items:flex-end; gap:34px; flex-wrap:wrap; }
     .param { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
     .param .plabel { font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim); }
-    .sel {
-      appearance:none; -webkit-appearance:none;
-      background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); border:1px solid var(--border); border-radius:var(--radius);
-      color:var(--text); font-family:var(--font); font-size:14px; padding:12px 40px 12px 16px; cursor:pointer;
-      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238C8C8C' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-repeat:no-repeat; background-position:right 14px center;
-    }
-    .sel:disabled { opacity:.45; cursor:default; }
+    /* Нативные <select> служат только декларативным источником опций:
+       initDropdowns() заменяет их на .dd. Прячем, чтобы не мелькнули до замены. */
+    select { display:none; }
     /* Чекбокс по Figma (компонент 80×80 → 44×44, k=0.55):
        рамка  rgba(217,217,217,.2), opacity .5, radius 25*k≈14
        панель 70*k≈38.5, #A2E534, opacity .5, inset 0 2px 2px rgba(0,0,0,.25), radius 22.5*k≈12
@@ -346,6 +338,8 @@
     .dd-opt.sel { opacity:1; }
     .dd-check { width:14px; height:14px; margin-left:auto; color:var(--success); visibility:hidden; flex-shrink:0; }
     .dd-opt.sel .dd-check { visibility:visible; }
+    /* Разделитель секций из спеки Figma: в текущих списках групп нет,
+       правило готово на случай появления сгруппированного списка. */
     .dd-sep { height:2px; background:#DEDEDE; opacity:.25; margin:5px 10px; border-radius:2px; }
 
     /* ─── Настройки ─── */
