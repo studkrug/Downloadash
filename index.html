@@ -105,8 +105,8 @@
       /* Рейка центрирована по вертикали: замер мокапов даёт центр 49.8% (708-окно)
          и 51.5% (942-окно); 50.9% — внутри этого диапазона и одновременно даёт
          зазор до футера 145 (тренд макетов). Фиксированный top съезжал при смене высоты. */
-      position:absolute; left:12px; top:50.9%; transform:translateY(-50%);
-      width:45px; height:507px;
+      position:absolute; left:12px; top:50%; transform:translateY(-50%);
+      width:45px; height:70.3%;   /* Figma: 211/1423 сверху и 212/1423 снизу -> зазоры равны */
       background:var(--rail-bg); border-radius:var(--radius);
       border:1px solid var(--border);
       box-shadow:0 18px 50px rgba(0,0,0,.42);
@@ -124,7 +124,7 @@
     .rail-btn:hover svg { opacity:.55; }
     .rail-btn.active { background:var(--rail-active); }
     .rail-btn.active svg { opacity:.8; }    /* активный раздел */
-    .rail-btn svg { width:19px; height:19px; }
+    .rail-btn svg { width:25px; height:25px; }   /* 34 * 0.725 (Figma: 58 в боксе 80) */
 
     .main { flex:1; min-width:0; display:flex; flex-direction:column; height:100%; }
 
@@ -132,7 +132,10 @@
        Макет: вордмарк x183..485 y59..90; иконки x750..880; тумблер x954..1011. */
     .topbar {
       -webkit-app-region:drag; display:flex; align-items:center;
-      padding:21px 8.1% 0 16.6%; gap:16px; flex-shrink:0;
+      /* Та же колонка, что у .screen: 796px по центру, при узком окне — минус паддинги.
+         Иначе вордмарк и бар расходятся тем сильнее, чем шире окно (замер: -457 при 2560). */
+      width:min(796px, calc(100% - 178px)); margin:0 auto;
+      padding:21px 0 0; gap:16px; flex-shrink:0;
     }
     .wordmark { height:31px; object-fit:contain; -webkit-app-region:no-drag; }
     [data-theme="light"] .wordmark { filter:invert(1); }
@@ -215,7 +218,9 @@
     .btn-secondary svg { width:16px; height:16px; }
 
     /* ─── Главная ─── */
-    .links-head { display:flex; align-items:flex-start; justify-content:space-between; }
+    /* padding-right = ширина хвостовой кнопки (34) + gap строки (12): счётчик
+       должен заканчиваться на правом крае бара, а не экрана. */
+    .links-head { display:flex; align-items:flex-start; justify-content:space-between; padding-right:46px; }
     .counter { margin-top:16px; }
     .counter { font-size:14px; color:var(--text-dim); }
 
@@ -242,7 +247,7 @@
       color:var(--text-dim); font-family:var(--font); font-weight:200; font-size:18px; }
     .qinput {
       position:relative; z-index:1; flex:1; min-width:0; background:none; border:none; outline:none;
-      color:var(--text); font-family:var(--font); font-weight:300; font-size:15px; padding:0 8px 0 0;
+      color:var(--text); font-family:var(--font); font-weight:300; font-size:15px; padding:0 8px 0 14px;   /* отступ от чипа номера */
       text-overflow:ellipsis; user-select:text;
     }
     .qinput::placeholder { color:var(--text-dim); }
@@ -364,7 +369,7 @@
     .metrics { display:flex; gap:16px; margin-bottom:34px; }
     .metric { min-width:120px; }
     .metric .m-label { font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim); margin-bottom:10px; }
-    .metric .m-card { background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); border:1px solid var(--border); border-radius:var(--radius); padding:16px 22px; font-family:var(--font-mono); font-size:32px; font-weight:600; min-width:96px; }
+    .metric .m-card { background:var(--glass); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,.07); border:1px solid var(--border); border-radius:var(--radius); padding:16px 22px; font-family:var(--font); font-size:32px; font-weight:600; min-width:96px; }
     .metric.ok .m-card  { color:var(--success); }
     .metric.err .m-card { color:var(--danger); }
     .metric .m-card small { font-size:16px; color:var(--text-dim); margin-left:6px; }
