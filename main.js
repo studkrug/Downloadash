@@ -586,6 +586,27 @@ async function downloadOne(event, item, url, options) {
   }
 }
 
+async function nextCopyTemplate(owner, outputKey, directory) {
+  const completed = completedByOwner.get(owner)
+  if (!completed) return
+  for (const media of completed.values()) {
+    if (media.outputKey !== outputKey) continue
+    const stem = path.parse(media.file).name
+    const prefix = stem + ' ('
+    const foldedPrefix = prefix.toLowerCase()
+    const used = new Set()
+    for (const name of await fs.promises.readdir(directory)) {
+      if (name.slice(0,prefix.length).toLowerCase() !== foldedPrefix) continue
+      const match = /^(\d+)\)\./.exec(name.slice(prefix.length))
+      if (match) used.add(Number(match[1]))
+    }
+    let number = 2
+    while (used.has(number)) number++
+    // The original filename is literal text within a yt-dlp output template.
+    return stem.replaceAll('%', '%%') + ' (' + number + ').%(ext)s'
+  }
+}
+
 async function downloadWithSession(event, item, url, options, jar) {
   const { downloadPath } = options
   if (!fs.existsSync(downloadPath)) fs.mkdirSync(downloadPath, { recursive: true })
@@ -598,13 +619,17 @@ async function downloadWithSession(event, item, url, options, jar) {
   if (!withCookies) progress('[info] No cookies — trying without auth...\n')
 
   while (true) {
+    const outputKey = JSON.stringify([path.resolve(downloadPath).toLowerCase(), url,
+      options.audioOnly ? options.audioFormat : format + '-' + options.quality])
+    const outputTemplate = await nextCopyTemplate(item.owner, outputKey, downloadPath)
+    if (exitAfterQueue || item.cancelBeforeStart) return 'cancelled'
     const args = [
       '--no-simulate', '--no-quiet', '--progress', '--encoding', 'utf-8',
       '--print', 'before_dl:' + titlePrefix + '%(title)j',
       '--print', 'before_dl:' + streamsPrefix + '%(requested_formats.:.{format_id,filesize,filesize_approx}|[])j',
       '--progress-template', 'download:' + progressPrefix + '[%(info.format_id)j,%(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,_percent_str})j]',
       '--print', 'after_move:' + filePrefix + '%(.{title,filepath,__real_download})j',
-      ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath})
+      ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath, outputTemplate})
     ]
     const proc = spawn(YTDLP, args, { env, windowsHide: true })
     item.proc = proc
@@ -678,7 +703,7 @@ async function downloadWithSession(event, item, url, options, jar) {
         const readable = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, fresh)
         if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
         if (readable) {
-          item.media = media
+          item.media = { ...media, outputKey }
           return 'done'
         }
         item.unreadableFile = media.file

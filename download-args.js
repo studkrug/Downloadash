@@ -120,7 +120,7 @@ function buildArgs(url, withCookies, settings, ctx) {
   }
   // Separate requested variants also while yt-dlp is writing intermediate streams.
   const variant = options.audioOnly ? options.audioFormat : options.format + '-' + options.quality
-  args.push('-o', `%(title).140B [%(id)s] [${variant}].%(ext)s`, '--', url)
+  args.push('-o', ctx.outputTemplate || `%(title).140B [%(id)s] [${variant}].%(ext)s`, '--', url)
   return args
 }
 

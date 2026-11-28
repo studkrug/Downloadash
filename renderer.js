@@ -17,7 +17,6 @@ const T = {
     "unreadable-file": "Не удалось прочитать медиафайл. Чтобы скачать его заново, выберите другую папку загрузки и нажмите «Повторить».",
     "download-all": "Скачать всё",
     "empty-title": "Очередь пуста",
-    "duplicates": "Уже в очереди",
     "unsupported": "Проверьте ссылки",
     "overflow": "Очередь заполнена",
     "help-title": "Как скачать видео",
@@ -78,7 +77,6 @@ const T = {
     "unreadable-file": "The media file could not be read. To download a new copy, choose a different download folder and click Retry.",
     "download-all": "Download all",
     "empty-title": "Queue is empty",
-    "duplicates": "Already in queue",
     "unsupported": "Check these links",
     "overflow": "Queue full",
     "help-title": "How to download",
@@ -262,29 +260,26 @@ let importResult = null
 function updateImportMessage(){
   const el=document.getElementById('import-feedback')
   if(!importResult){ el.textContent=''; return }
-  const {duplicates,invalid,overflow}=importResult
-  el.textContent=[[duplicates,'duplicates'],[invalid,'unsupported'],[overflow,'overflow']]
+  const {invalid,overflow}=importResult
+  el.textContent=[[invalid,'unsupported'],[overflow,'overflow']]
     .filter(([count])=>count).map(([count,key])=>t(key)+' · '+count).join('   /   ')
 }
 
 function importLinks(){
   const tokens=linkInput.value.trim().split(/\s+/).filter(Boolean)
   if(!tokens.length) return
-  let duplicates=0,invalid=0,overflow=0
+  let invalid=0,overflow=0
   const remainder=[]
-  const known=new Set(queueItems.map(entry=>entry.url))
   for(const text of tokens){
     let url
     try { url=new URL(text) } catch { invalid++; remainder.push(text); continue }
     if(url.username||url.password||!isSupportedUrl(url.href)){ invalid++; remainder.push(text); continue }
-    if(known.has(url.href)){ duplicates++;continue }
     if(queueItems.length>=MAX_QUEUE){overflow++;remainder.push(text);continue}
-    known.add(url.href)
     addCard(url)
   }
   linkInput.value=remainder.join('\n')
   addButton.disabled=!linkInput.value.trim()
-  importResult={duplicates,invalid,overflow}
+  importResult={invalid,overflow}
   updateImportMessage()
   updateRowControls()
   linkInput.focus()
@@ -398,8 +393,9 @@ function applyAvailableFormats(entry){
 }
 
 desktop.on('link-preview',(_event,info)=>{
-  const entry=queueItems.find(item=>item.url===info.url)
-  if(entry) applyCardPreview(entry,info)
+  for(const entry of queueItems){
+    if(entry.url===info.url) applyCardPreview(entry,info)
+  }
 })
 
 function addCard(url){

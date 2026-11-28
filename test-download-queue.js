@@ -100,6 +100,7 @@ function harness(options = {}) {
         (options.cookies && file.endsWith('cookies.txt')),
       readFileSync: () => JSON.stringify(settings), statSync: () => ({ size: 64 }),
       promises: {
+        async readdir() { return Array.from(files.keys(), file => path.basename(file)) },
         async statfs() { return {bsize:1, bavail:options.lowDiskOnce && !diskChecks++ ? 1000 : 1e11} },
         async realpath(file) {
           const resolved = path.resolve(file)
@@ -377,6 +378,31 @@ test('video, audio and subtitles follow the individual link despite stored audio
   await run
   assert.equal(q.data('queue-finished')[0].audioDone, 1)
   assert.equal(q.data('queue-finished')[0].done, 2)
+})
+
+test('repeated downloads keep the original, separate audio, and use the next free video filename', async () => {
+  const q = harness()
+  const directory = 'D:/fake-downloads'
+  const stem = 'Clip 50% [example1234] [h264-best]'
+  const original = path.resolve(directory, stem + '.mp4')
+  const audio = path.resolve(directory, 'Clip 50% [example1234] [mp3].mp3')
+  const copy = path.resolve(directory, stem + ' (3).mp4')
+  q.files.set(path.resolve(directory, stem + ' (2).mp4'), {bytes:21})
+  for (const [index, file] of [original,audio,copy].entries()) {
+    const run = q.start([{url:youtube, format:'h264', audioOnly:index===1}])
+    await tick()
+    const proc = q.downloads[index]
+    const template = proc.args[proc.args.indexOf('-o') + 1]
+    if (index === 1) assert.match(template,/\[mp3\]/)
+    if (index === 2) assert.equal(template,'Clip 50%% [example1234] [h264-best] (3).%(ext)s')
+    q.files.set(file,{bytes:123})
+    proc.stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath:file})+'\n')
+    proc.emit('close',0)
+    await run
+  }
+  for (const item of q.data('queue-item-done')) assert.equal(await q.open(item.itemId),true)
+  assert.deepEqual(q.opened,[original,audio,copy])
+  assert.equal(q.history().totals.ok,3)
 })
 
 test('structured UTF-8 title and final audio path survive partial and coalesced stdout records', async () => {
