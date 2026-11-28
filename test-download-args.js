@@ -1,7 +1,7 @@
 // Юнит-тесты чистых функций download-args.js (без сети, без electron).
 // Запуск: node test-download-args.js
 const assert = require('assert')
-const { isYouTubeUrl, isInstagramUrl, isSupportedUrl, buildArgs } = require('./download-args')
+const { isYouTubeUrl, isInstagramUrl, isSupportedUrl, isVimeoLoginError, availableFormats, buildArgs } = require('./download-args')
 
 const ctx = { ffmpeg: 'ffmpeg', cookiesPath: 'C:/cookies.txt', downloadPath: 'C:/dl' }
 const S = { quality: 'best', format: 'h264' }
@@ -22,6 +22,9 @@ ok('supports vimeo', isSupportedUrl('https://vimeo.com/123456'))
 ok('supports vk', isSupportedUrl('https://vk.com/video-1_2'))
 ok('supports pinterest', isSupportedUrl('https://pin.it/abc'))
 ok('rejects random', !isSupportedUrl('https://example.com/x'))
+ok('rejects lookalike Pinterest hostname', !isSupportedUrl('https://pinterest.com.example.org/pin/1'))
+ok('accepts localized Pinterest hostname', isSupportedUrl('https://www.pinterest.co.uk/pin/1'))
+ok('rejects an unexpected port or URL credentials', !isSupportedUrl('https://id@vimeo.com/123') && !isSupportedUrl('https://vk.com:8080/video-1_2'))
 
 // buildArgs cookie binding
 const igArgs = buildArgs('https://instagram.com/reel/Cxyz/', true, S, ctx)
@@ -31,7 +34,17 @@ const ytArgs = buildArgs('https://youtube.com/watch?v=abcdefghijk', true, S, ctx
 ok('youtube gets --cookies', ytArgs.includes('--cookies'))
 
 const vimeoArgs = buildArgs('https://vimeo.com/123456', true, S, ctx)
-ok('vimeo does NOT get --cookies', !vimeoArgs.includes('--cookies'))
+ok('vimeo uses the configured session', vimeoArgs.includes('--cookies') && vimeoArgs[vimeoArgs.indexOf('--cookies') + 1] === ctx.cookiesPath)
+ok('vimeo audio uses the session too', buildArgs('https://player.vimeo.com/video/123456', true, { audioOnly: true }, ctx).includes('--cookies'))
+ok('vimeo without a saved session stays anonymous', !buildArgs('https://vimeo.com/123456', false, S, ctx).includes('--cookies'))
+ok('lookalike domains never receive a Vimeo session', !buildArgs('https://vimeo.com.example.org/123456', true, S, ctx).includes('--cookies'))
+
+const vimeoLogin = 'ERROR: [vimeo] 123456: The web client only works when logged-in. Use --cookies'
+ok('recognises the actual Vimeo login error', isVimeoLoginError('https://vimeo.com/123456', vimeoLogin))
+ok('recognises explicit sign-in requirement', isVimeoLoginError('https://player.vimeo.com/video/123456', 'ERROR: [vimeo] You must be logged in to download this video.'))
+ok('only the Vimeo failure is classified', !isVimeoLoginError('https://vk.com/video-1_2', vimeoLogin))
+ok('Vimeo network errors are distinct from login', !isVimeoLoginError('https://vimeo.com/123456', 'ERROR: HTTP Error 403: Forbidden'))
+ok('a warning does not change the cause of the final error', !isVimeoLoginError('https://vimeo.com/123456', 'WARNING: only works when logged-in\nERROR: video not found'))
 
 const vkArgs = buildArgs('https://vk.com/video-1_2', true, S, ctx)
 ok('vk does NOT get --cookies', !vkArgs.includes('--cookies'))
@@ -44,4 +57,22 @@ ok('instagram audio gets --cookies', igAudio.includes('--cookies'))
 const igNoCookies = buildArgs('https://instagram.com/p/Cabc/', false, S, ctx)
 ok('instagram no cookies when withCookies=false', !igNoCookies.includes('--cookies'))
 
+const streams = [
+  {vcodec:'hvc1.1.6.L120', acodec:'none', height:2160}, {vcodec:'avc1.64001f', acodec:'mp4a',height:720},
+  {vcodec:'vp09.02', acodec:'none',height:1080}, {vcodec:'none',acodec:'opus'},
+  {vcodec:'av01',acodec:'opus',height:720}, {vcodec:'hev1',height:480,has_drm:true}
+]
+ok('codec availability respects the current cap', availableFormats(streams,'1080').join() === 'h264,webm')
+ok('HEVC prefix from a non-YouTube source', availableFormats(streams,'best').includes('h265'))
+ok('audio and storyboard thumbnails do not imply a video codec', availableFormats([{vcodec:'none',acodec:'opus'},{ext:'mhtml',vcodec:'avc1'}]).length === 0)
+for (const format of ['h264','h265','webm','auto']) {
+  const args = buildArgs('https://vimeo.com/123', false, {format, quality:'720', subtitles:true}, ctx)
+  const selector = args[args.indexOf('-f') + 1]
+  ok(format + ' never exceeds the resolution limit', selector.split('/').every(branch => branch.includes('[height<=720]')))
+  ok(format + ' requests subtitles for video', args.includes('--write-subs') && args.includes('--convert-subs'))
+}
+for (const audioFormat of ['mp3','m4a','wav']) {
+  const args = buildArgs('https://vimeo.com/123', false, {audioOnly:true,audioFormat,subtitles:true}, ctx)
+  ok(audioFormat + ' output and no subtitle sidecars', args[args.indexOf('--audio-format') + 1] === audioFormat && !args.includes('--write-subs'))
+}
 console.log('\nAll ' + n + ' assertions passed.')

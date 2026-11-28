@@ -1,174 +1,121 @@
-// ─── Построение аргументов yt-dlp ──────────────────────────────────────────────
-// Чистые функции без зависимостей от electron — можно тестировать из консоли.
-//
-// YouTube-специфичные селекторы формата (кодеки avc1/vp9/hev1 + protocol^=https,
-// нужные для DASH-потоков высокого качества) применяются ТОЛЬКО когда домен = YouTube.
-// Для остальных источников (Vimeo, VK, Pinterest) используется универсальный
-// bestvideo+bestaudio с фолбэком на best.
+// URL validation and yt-dlp selectors shared with the preload and main process.
+const pinterestDomains = new Set([
+  'com', 'ru', 'ca', 'de', 'fr', 'es', 'it', 'at', 'ch', 'dk', 'ie', 'jp', 'nz',
+  'ph', 'pt', 'se', 'cl', 'co.uk', 'co.kr', 'com.au', 'com.mx', 'com.br'
+])
 
-// Валидация YouTube URL
+function sourceHost(value) {
+  if (typeof value !== 'string' || value.length > 8192 || /[\\\s]/.test(value)) return ''
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol) || url.port || url.username || url.password ||
+        url.pathname.length < 2) return ''
+    return url.hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
 function isYouTubeUrl(url) {
-  return /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\/.+/i.test(url)
+  return /^(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)$/.test(sourceHost(url))
 }
 
-// Валидация Instagram URL (посты /p/, reels /reel/, сторис /stories/, профили)
-// Instagram-экстрактор yt-dlp требует куки (sessionid): анонимный доступ
-// рейт-лимитится и часто упирается в raise_login_required. Домен добавлен
-// в поддерживаемые; куки прокидываются так же, как для YouTube (см. buildArgs).
 function isInstagramUrl(url) {
-  return /^https?:\/\/([a-z0-9-]+\.)*(instagram\.com|instagr\.am)\/.+/i.test(url)
+  return /(?:^|\.)(?:instagram\.com|instagr\.am)$/.test(sourceHost(url))
 }
 
-// Валидация всех поддерживаемых источников
+function isVimeoUrl(url) {
+  return /(?:^|\.)vimeo\.com$/.test(sourceHost(url))
+}
+
+function isVimeoLoginError(url, output) {
+  if (!isVimeoUrl(url)) return false
+  const errors = output.match(/^ERROR:[^\r\n]*/gim)
+  return !!errors && /only works when logged[- ]in|(?:log ?in|sign ?in) (?:is )?required|must be (?:logged|signed)[- ]in|(?:please|must) (?:log|sign) in|(?:log|sign) in to (?:watch|view|access)/i.test(errors.at(-1))
+}
+
 function isSupportedUrl(url) {
-  if (isYouTubeUrl(url)) return true
-  if (isInstagramUrl(url)) return true
-  return /^https?:\/\/([a-z0-9-]+\.)*(vimeo\.com|vk\.com|vkvideo\.ru|pinterest\.[a-z.]+|pin\.it)\/.+/i.test(url)
+  if (isYouTubeUrl(url) || isInstagramUrl(url) || isVimeoUrl(url)) return true
+  const host = sourceHost(url)
+  if (/(?:^|\.)(?:vk\.com|vkvideo\.ru|pin\.it)$/.test(host)) return true
+  const pinterest = /(?:^|\.)pinterest\.(.+)$/.exec(host)
+  return !!pinterest && pinterestDomains.has(pinterest[1])
 }
 
-// ─── Формат для YouTube (DASH, кодек-специфичные селекторы) ─────────────────────
-function buildYouTubeFormatArg(settings) {
-  const q = settings.quality || 'best'
-  const f = settings.format || 'h264'
+const codecs = {
+  h264: /^(?:avc1|avc3|h264)/i,
+  h265: /^(?:hev1|hvc1|hevc|h265)/i,
+  webm: /^(?:vp9|vp09)/i
+}
+const qualities = ['2160', '1080', '720', '480']
+const audioFormats = ['mp3', 'm4a', 'wav']
+const webmAudio = /^(?:opus|vorbis)/i
 
-  // Используем proto=https чтобы брать только DASH потоки высокого качества
-  // и явно исключаем m3u8/HLS которые дают только низкое качество
-  if (q === 'best') {
-    if (f === 'webm') {
-      return [
-        '-f', 'bestvideo[vcodec^=vp9][protocol^=https]+bestaudio[ext=webm]/bestvideo[vcodec^=vp9]+bestaudio[ext=webm]',
-        '--merge-output-format', 'webm'
-      ]
-    }
-    if (f === 'h265') {
-      return [
-        '-f', 'bestvideo[vcodec^=hev1][protocol^=https]+bestaudio[protocol^=https]/bestvideo[vcodec^=avc1][protocol^=https]+bestaudio[protocol^=https]',
-        '--merge-output-format', 'mp4'
-      ]
-    }
-    // h264 — берём только https DASH потоки
-    return [
-      '-f', 'bestvideo[vcodec^=avc1][protocol^=https]+bestaudio[protocol^=https]',
-      '--merge-output-format', 'mp4'
-    ]
+function normalizeOptions(value = {}, defaults = {}) {
+  function choice(key, allowed, fallback) {
+    if (allowed.includes(value[key])) return value[key]
+    return allowed.includes(defaults[key]) ? defaults[key] : fallback
   }
-
-  const h = q // '2160', '1080', '720', '480'
-
-  // Для 4K добавляем фолбэк на VP9/AV1 так как H.264 4K редко доступен
-  if (h === '2160') {
-    if (f === 'webm') {
-      return [
-        '-f', 'bestvideo[vcodec^=vp9][height<=2160][protocol^=https]+bestaudio[ext=webm]',
-        '--merge-output-format', 'webm'
-      ]
-    }
-    if (f === 'h265') {
-      return [
-        '-f', 'bestvideo[vcodec^=hev1][height<=2160][protocol^=https]+bestaudio[protocol^=https]/bestvideo[vcodec^=vp9][height<=2160][protocol^=https]+bestaudio[protocol^=https]',
-        '--merge-output-format', 'mp4'
-      ]
-    }
-    return [
-      '-f', 'bestvideo[vcodec^=avc1][height<=2160][protocol^=https]+bestaudio[protocol^=https]/bestvideo[vcodec^=vp9][height<=2160][protocol^=https]+bestaudio[protocol^=https]/bestvideo[height<=2160][protocol^=https]+bestaudio[protocol^=https]',
-      '--merge-output-format', 'mp4'
-    ]
+  return {
+    quality: choice('quality', ['best', ...qualities], 'best'),
+    format: choice('format', ['auto', ...Object.keys(codecs)], 'auto'),
+    audioFormat: choice('audioFormat', audioFormats, 'mp3'),
+    audioOnly: (value.audioOnly ?? defaults.audioOnly) === true,
+    subtitles: (value.subtitles ?? defaults.subtitles) === true
   }
-  if (f === 'webm') {
-    return [
-      '-f', `bestvideo[vcodec^=vp9][height<=${h}][protocol^=https]+bestaudio[ext=webm]/bestvideo[vcodec^=vp9][height<=${h}]+bestaudio[ext=webm]`,
-      '--merge-output-format', 'webm'
-    ]
-  }
-  if (f === 'h265') {
-    return [
-      '-f', `bestvideo[vcodec^=hev1][height<=${h}][protocol^=https]+bestaudio[protocol^=https]/bestvideo[vcodec^=avc1][height<=${h}][protocol^=https]+bestaudio[protocol^=https]`,
-      '--merge-output-format', 'mp4'
-    ]
-  }
-  // h264
-  return [
-    '-f', `bestvideo[vcodec^=avc1][height<=${h}][protocol^=https]+bestaudio[protocol^=https]`,
-    '--merge-output-format', 'mp4'
-  ]
 }
 
-// ─── Универсальный формат (Vimeo, VK, Pinterest и др.) ─────────────────────────
-// Без кодек/протокол-специфичных фильтров — берём лучшее видео+аудио с широким
-// фолбэком на комбинированный поток best.
-function buildUniversalFormatArg(settings) {
-  const q = settings.quality || 'best'
-  if (q === 'best') {
-    return ['-f', 'bestvideo+bestaudio/best', '--merge-output-format', 'mp4']
-  }
-  const h = q // '2160', '1080', '720', '480'
-  return [
-    '-f', `bestvideo[height<=${h}]+bestaudio/best[height<=${h}]/best`,
-    '--merge-output-format', 'mp4'
-  ]
+function availableFormats(formats, quality) {
+  if (!Array.isArray(formats)) return []
+  const usable = formats.filter(f => f && !f.has_drm && f.ext !== 'mhtml')
+  const withinCap = f => !qualities.includes(quality) || (f.height > 0 && f.height <= Number(quality))
+  const hasAudio = usable.some(f => f.acodec && f.acodec !== 'none')
+  const webmAudioOnly = usable.some(f => f.vcodec === 'none' && webmAudio.test(f.acodec))
+  return Object.keys(codecs).filter(key => usable.some(f => {
+    if (!withinCap(f) || !codecs[key].test(f.vcodec)) return false
+    if (key !== 'webm') return true
+    return webmAudio.test(f.acodec) || (f.acodec === 'none' && (webmAudioOnly || !hasAudio))
+  }))
 }
 
-// Выбор селектора формата по домену
-function buildFormatArg(settings, isYT) {
-  return isYT ? buildYouTubeFormatArg(settings) : buildUniversalFormatArg(settings)
+function buildFormatArg(settings) {
+  const { quality, format } = normalizeOptions(settings)
+  const height = quality === 'best' ? '' : `[height<=${quality}]`
+  const codec = codecs[format] ? `[vcodec~='(?i)${codecs[format].source}']` : ''
+  const filter = codec + height
+  // A source can offer separate streams, one combined file, or a silent clip.
+  const audio = format === 'webm' ? `[acodec~='(?i)${webmAudio.source}']` : ''
+  const selector = `bv${filter}+ba${audio}/b${filter}${audio}/bv${filter}`
+  if (!codec) return ['-f', selector]
+  const ext = format === 'webm' ? 'webm' : 'mp4'
+  return ['-f', selector, '--merge-output-format', ext, '--remux-video', ext]
 }
 
-// ─── Полный набор аргументов ───────────────────────────────────────────────────
-// ctx: { ffmpeg, cookiesPath, downloadPath }
 function buildArgs(url, withCookies, settings, ctx) {
-  const isYT = isYouTubeUrl(url)
-  const isIG = isInstagramUrl(url)
-  // Куки нужны для YouTube (резерв при ошибке) и для Instagram (фактически обязательны)
-  const needsCookies = isYT || isIG
-
-  // Только аудио — универсально для всех источников
-  if (settings.audioOnly) {
-    const audioArgs = [
-      '--ffmpeg-location', ctx.ffmpeg,
-      // Без ограничений по формату — берём лучшее аудио что есть
-      '-f', isYT ? 'bestaudio[protocol^=https]/bestaudio' : 'bestaudio/best',
-      '--extract-audio',
-      '--audio-format', settings.audioFormat || 'mp3',
-      '--audio-quality', '0',
-      '-P', ctx.downloadPath,
-      '--newline',
-      url
-    ]
-    if (withCookies && needsCookies) audioArgs.unshift('--cookies', ctx.cookiesPath)
-    if (settings.subtitles) {
-      audioArgs.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt')
-    }
-    return audioArgs
-  }
-
-  const formatArgs = buildFormatArg(settings, isYT)
+  const options = normalizeOptions(settings)
   const args = [
-    '--ffmpeg-location', ctx.ffmpeg,
-    '--sleep-requests', '3',
-    '--sleep-interval', '2',
-    '--max-sleep-interval', '7',
-    ...formatArgs,
-    '-P', ctx.downloadPath,
-    '--newline',
-    '--encoding', 'utf-8',
-    url
+    '--ignore-config', '--no-playlist', '--playlist-items', '1',
+    '--ffmpeg-location', ctx.ffmpeg, '--newline', '--encoding', 'utf-8', '-P', ctx.downloadPath
   ]
-  // Субтитры
-  if (settings.subtitles) {
-    args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt')
+  if (withCookies && (isYouTubeUrl(url) || isInstagramUrl(url) || isVimeoUrl(url))) {
+    args.push('--cookies', ctx.cookiesPath)
   }
-
-  // Куки — для YouTube (резерв) и Instagram (обязательны). Для Vimeo/VK/Pinterest не нужны.
-  if (withCookies && needsCookies) args.unshift('--cookies', ctx.cookiesPath)
+  if (options.audioOnly) {
+    args.push('-f', 'ba/b', '--extract-audio', '--audio-format', options.audioFormat, '--audio-quality', '0')
+  } else {
+    args.push('--sleep-requests', '3', '--sleep-interval', '2', '--max-sleep-interval', '7', ...buildFormatArg(options))
+    if (options.subtitles) {
+      args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt/best', '--convert-subs', 'srt')
+    }
+  }
+  // Separate requested variants also while yt-dlp is writing intermediate streams.
+  const variant = options.audioOnly ? options.audioFormat : options.format + '-' + options.quality
+  args.push('-o', `%(title).140B [%(id)s] [${variant}].%(ext)s`, '--', url)
   return args
 }
 
 module.exports = {
-  isYouTubeUrl,
-  isInstagramUrl,
-  isSupportedUrl,
-  buildYouTubeFormatArg,
-  buildUniversalFormatArg,
-  buildFormatArg,
-  buildArgs
+  isYouTubeUrl, isInstagramUrl, isSupportedUrl, isVimeoLoginError,
+  normalizeOptions, availableFormats, buildFormatArg, buildArgs,
+  buildYouTubeFormatArg: buildFormatArg, buildUniversalFormatArg: buildFormatArg
 }

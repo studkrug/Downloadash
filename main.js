@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage, screen } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const { spawn } = require('child_process')
 const path = require('path')
 const fs = require('fs')
 const os = require('os')
-const { isSupportedUrl, isYouTubeUrl, buildArgs } = require('./download-args')
+const { StringDecoder } = require('node:string_decoder')
+const { isSupportedUrl, isYouTubeUrl, isVimeoLoginError, normalizeOptions, availableFormats, buildArgs } = require('./download-args')
 
 const IS_DEV = !app.isPackaged
 const RESOURCES = process.resourcesPath || __dirname
@@ -37,23 +38,26 @@ let mainWindow = null
 // ─── Окно ─────────────────────────────────────────────────────────────────────
 
 function createWindow() {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize
   mainWindow = new BrowserWindow({
-    width: 1100,
-    height: 882,
+    width: Math.min(1440, area.width),
+    height: Math.min(864, area.height),
     resizable: true,
-    // Минимумы = размеру макета: ниже него раскладка перестаёт совпадать с
-    // spec_v2/mockups (проценты отступов посчитаны от 1100x882).
-    minWidth: 1100,
-    minHeight: 882,
+    minWidth: Math.min(800, area.width),
+    minHeight: Math.min(580, area.height),
     frame: false,                 // своя оконная оболочка (см. титульную область в index.html)
     backgroundColor: '#121212',
     icon: path.join(app.getAppPath(), 'icon.png'),
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      preload: path.join(__dirname,'preload.cjs'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false
     },
     title: 'Downloadash'
   })
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action:'deny' }))
+  mainWindow.webContents.on('will-navigate', event => event.preventDefault())
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   mainWindow.setMenu(null)
 }
@@ -71,14 +75,15 @@ ipcMain.on('window-close', () => { if (mainWindow) mainWindow.close() })
 
 app.whenReady().then(() => {
   try {
-    const upd = spawn(YTDLP, ['-U'], { detached: true, stdio: 'ignore' })
+    const upd = spawn(YTDLP, ['--ignore-config', '-U'], { detached: true, windowsHide: true, stdio: 'ignore' })
+    upd.once('error', () => {})
     upd.unref()
   } catch (e) {}
 
   createWindow()
 
-  if (!IS_DEV) {
-    autoUpdater.checkForUpdatesAndNotify()
+  if (!IS_DEV && fs.existsSync(path.join(RESOURCES, 'app-update.yml'))) {
+    autoUpdater.checkForUpdatesAndNotify().catch(err => console.warn('Update check failed:', err.message))
     autoUpdater.on('update-available', () => {
       mainWindow && mainWindow.webContents.send('update-available')
     })
@@ -118,21 +123,6 @@ ipcMain.on('open-log', () => {
   shell.openPath(logFile)
 })
 
-// ─── Авторастяжка окна ────────────────────────────────────────────────────────
-
-const MIN_HEIGHT = 700
-const MAX_HEIGHT = 950
-const WIN_WIDTH  = 1100
-
-ipcMain.on('resize-window', (event, contentHeight) => {
-  if (!mainWindow) return
-  const newHeight = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, contentHeight + 80))
-  const [currentW, currentH] = mainWindow.getSize()
-  if (Math.abs(currentH - newHeight) > 20) {
-    mainWindow.setSize(WIN_WIDTH, newHeight, true) // true = анимация
-  }
-})
-
 // ─── Язык ─────────────────────────────────────────────────────────────────────
 
 ipcMain.handle('get-lang', () => settings.lang || 'ru')
@@ -167,20 +157,10 @@ ipcMain.on('set-browser', (event, browser) => {
   saveSettings(settings)
 })
 
-ipcMain.handle('get-quality', () => ({
-  quality: settings.quality || 'best',
-  format: settings.format || 'h264',
-  audioOnly: settings.audioOnly || false,
-  audioFormat: settings.audioFormat || 'mp3',
-  subtitles: settings.subtitles || false
-}))
+ipcMain.handle('get-quality', () => normalizeOptions(settings))
 
 ipcMain.on('set-quality', (event, data) => {
-  settings.quality = data.quality
-  settings.format = data.format
-  settings.audioOnly = data.audioOnly
-  settings.audioFormat = data.audioFormat
-  settings.subtitles = data.subtitles
+  Object.assign(settings, normalizeOptions(data || {}, settings))
   saveSettings(settings)
 })
 
@@ -221,32 +201,52 @@ function detectBrowser() {
 
 // ─── Куки ─────────────────────────────────────────────────────────────────────
 
+let refreshingCookies = false
 ipcMain.on('update-cookies', (event) => {
+  if (refreshingCookies) return
+  if (isDownloading) {
+    event.reply('cookies-result', { success: false, message: 'busy' })
+    return
+  }
   const browser = detectBrowser()
   if (!browser) {
     event.reply('cookies-result', { success: false, message: 'no_browser' })
     return
   }
 
+  refreshingCookies = true
   event.reply('cookies-result', { success: null, message: 'found:' + browser })
 
-  setTimeout(() => {
-    if (fs.existsSync(COOKIES)) fs.unlinkSync(COOKIES)
+  const pendingFile = COOKIES + '.' + require('node:crypto').randomUUID() + '.tmp'
+  const proc = spawn(YTDLP, [
+    '--cookies-from-browser', browser,
+    '--cookies', pendingFile,
+    '--extractor-args', 'youtube:player_client=tv,web',
+    '--skip-download',
+    'https://www.youtube.com/shorts/7DUMqVHlcec'
+  ])
 
-    const proc = spawn(YTDLP, [
-      '--cookies-from-browser', browser,
-      '--cookies', COOKIES,
-      '--extractor-args', 'youtube:player_client=tv,web',
-      '--skip-download',
-      'https://www.youtube.com/shorts/7DUMqVHlcec'
-    ])
-
-    proc.on('close', () => {
-      const ok = fs.existsSync(COOKIES) && fs.statSync(COOKIES).size > 0
-
-      // «Обновить» заодно чистит кэш yt-dlp и удаляет логи — один клик, без отдельной кнопки
+  // Node emits 'close' even when it could not start the executable.
+  proc.once('error', () => {})
+  proc.once('close', () => {
+    let ok = false
+    try {
+      // yt-dlp can leave a header-only file if the browser session was unavailable.
+      const entries = fs.readFileSync(pendingFile, 'utf8')
+      if (/^(?:#HttpOnly_)?[^\s#]+\t(?:TRUE|FALSE)\t[^\t\r\n]+\t(?:TRUE|FALSE)\t\d+\t[^\t\r\n]+\t/m.test(entries)) {
+        fs.renameSync(pendingFile, COOKIES)
+        ok = true
+      }
+    } catch (e) {
+      // Keep the previous working session on read or write failure.
+    } finally {
+      try { fs.rmSync(pendingFile, { force: true }) } catch (e) {}
+      refreshingCookies = false
+    }
+    if (ok) {
       try {
         const rm = spawn(YTDLP, ['--rm-cache-dir'], { detached: true, stdio: 'ignore' })
+        rm.once('error', () => {})
         rm.unref()
       } catch (e) {}
       for (const logName of ['error.log', 'last-download.log']) {
@@ -256,109 +256,336 @@ ipcMain.on('update-cookies', (event) => {
         } catch (e) {}
       }
 
-      event.reply('cookies-result', {
-        success: ok,
-        message: ok ? 'ok:' + browser : 'fail:' + browser
-      })
+    }
+    event.reply('cookies-result', {
+      success: ok,
+      message: ok ? 'ok:' + browser : 'fail:' + browser
     })
-  }, 3000)
+  })
 })
 
 // ─── Скачивание (очередь) ─────────────────────────────────────────────────────
 
-let downloadProc = null
+let activeDownload = null
+let nextItemId = 0
 let isDownloading = false
+const completedByOwner = new WeakMap()
+const mediaExtension = /\.(?:mp4|m4v|mov|mkv|webm|avi|flv|3gp|3g2|ogv|ts|mts|m2ts|mpeg|mpg|wmv|mp3|m4a|aac|opus|ogg|oga|flac|wav|alac|aiff|wma)$/i
+
+function cleanTitle(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 1000) : ''
+}
+
+// Lightweight title lookup for older renderers and the anonymous metadata fallback.
+let activeTitleRequests = 0
+const pendingTitleRequests = []
+async function publicEmbed(url) {
+  if (!isSupportedUrl(url)) return null
+  let endpoint
+  if (isYouTubeUrl(url)) endpoint = 'https://www.youtube.com/oembed'
+  else if (/^https?:\/\/(?:[\w-]+\.)*vimeo\.com\//i.test(url)) endpoint = 'https://vimeo.com/api/oembed.json'
+  else return null
+
+  if (activeTitleRequests >= 3) {
+    if (pendingTitleRequests.length >= 12) return null
+    await new Promise(resolve => pendingTitleRequests.push(resolve))
+  } else {
+    activeTitleRequests++
+  }
+  try {
+    const request = new URL(endpoint)
+    request.searchParams.set('url', url)
+    request.searchParams.set('format', 'json')
+    const response = await fetch(request, {
+      signal: AbortSignal.timeout(4500), redirect: 'error', credentials: 'omit'
+    })
+    if (!response.ok) return null
+    const data = await response.json()
+    return {title: cleanTitle(data.title), thumbnail: data.thumbnail_url}
+  } catch {
+    return null
+  } finally {
+    const next = pendingTitleRequests.shift()
+    if (next) next()
+    else activeTitleRequests--
+  }
+}
+ipcMain.handle('get-link-title', async (_event, url) => (await publicEmbed(url))?.title || '')
+
+const thumbnailHosts = /(?:^|\.)(?:ytimg\.com|vimeocdn\.com|cdninstagram\.com|fbcdn\.net|pinimg\.com|userapi\.com|vkuserphoto\.ru|vkvideo\.ru|mycdn\.me)$/i
+const thumbnailLimit = 512 * 1024
+async function getThumbnail(rawUrl) {
+  if (!rawUrl || rawUrl.length > 8192) return ''
+  try {
+    const url = new URL(rawUrl)
+    if (url.protocol !== 'https:' || url.port || url.username || url.password || !thumbnailHosts.test(url.hostname)) return ''
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(3500), redirect: 'error', credentials: 'omit'
+    })
+    const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+    if (!response.ok || !['image/jpeg','image/png','image/webp'].includes(mime) ||
+        Number(response.headers.get('content-length')) > thumbnailLimit) {
+      await response.body?.cancel()
+      return ''
+    }
+    const reader = response.body.getReader()
+    const chunks = []
+    let size = 0
+    while (true) {
+      const {done, value} = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > thumbnailLimit) { await reader.cancel(); return '' }
+      chunks.push(value)
+    }
+    const data = Buffer.concat(chunks)
+    const valid = (mime === 'image/jpeg' && data.subarray(0,3).toString('hex') === 'ffd8ff') ||
+      (mime === 'image/png' && data.subarray(0,8).toString('hex') === '89504e470d0a1a0a') ||
+      (mime === 'image/webp' && data.subarray(0,4).toString() === 'RIFF' && data.subarray(8,12).toString() === 'WEBP')
+    return valid ? 'data:' + mime + ';base64,' + data.toString('base64') : ''
+  } catch {
+    return ''
+  }
+}
+
+function probeLink(url) {
+  // Projection avoids passing signed stream URLs, headers or full manifests to the renderer.
+  const args = [
+    '--ignore-config', '--simulate', '--no-playlist', '--playlist-items', '1', '--no-cache-dir',
+    '--socket-timeout', '6', '--retries', '0', '--extractor-retries', '0', '--encoding', 'utf-8',
+    '--print', '%(.{title,thumbnail})j', '--print', '%(formats.:.{vcodec,acodec,ext,height,has_drm})j', '--', url
+  ]
+  return new Promise(resolve => {
+    const proc = spawn(YTDLP, args, { windowsHide: true, stdio: ['ignore','pipe','ignore'] })
+    const chunks = []
+    let size = 0
+    let finished = false
+    function finish(result) {
+      if (finished) return
+      finished = true
+      clearTimeout(deadline)
+      resolve(result)
+    }
+    function stop() {
+      if (finished) return
+      if (proc.pid && process.platform === 'win32') {
+        // The single-file Windows yt-dlp executable starts a child process.
+        const killer = spawn('taskkill.exe', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio:'ignore' })
+        killer.once('error', () => proc.kill())
+        killer.once('close', code => { if (code !== 0 && proc.exitCode === null) proc.kill() })
+      } else proc.kill()
+      finish(null)
+    }
+    const deadline = setTimeout(stop, 18000)
+    proc.once('error', () => finish(null))
+    proc.stdout.on('data', chunk => {
+      if (finished) return
+      const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += data.length
+      if (size > 256 * 1024) return stop()
+      chunks.push(data)
+    })
+    proc.once('close', code => {
+      if (finished || code !== 0) return finish(null)
+      try {
+        const [details, formats] = Buffer.concat(chunks).toString('utf8').trim().split(/\r?\n/)
+        finish({ ...JSON.parse(details), formats: JSON.parse(formats) })
+      } catch { finish(null) }
+    })
+  })
+}
+
+const infoCache = new Map()
+const infoInFlight = new Map()
+const waitingForProbe = []
+let activeProbes = 0
+const emptyInfo = {title:'', thumbnail:'', formats:[]}
+async function getLinkInfo(url, quality) {
+  if (!isSupportedUrl(url)) return emptyInfo
+  const key = JSON.stringify([url, quality])
+  const cached = infoCache.get(key)
+  if (cached?.expires > Date.now()) return cached.info
+  if (infoInFlight.has(key)) return infoInFlight.get(key)
+  if (waitingForProbe.length >= 12) return emptyInfo
+  const request = (async () => {
+    if (activeProbes >= 2) await new Promise(resolve => waitingForProbe.push(resolve))
+    else activeProbes++
+    try {
+      const metadata = await probeLink(url)
+      const embed = metadata?.title && metadata?.thumbnail ? null : await publicEmbed(url)
+      const title = cleanTitle(metadata?.title) || embed?.title || ''
+      const thumbnail = await getThumbnail(metadata?.thumbnail || embed?.thumbnail)
+      const info = { title, thumbnail, formats: availableFormats(metadata?.formats, quality) }
+      if (infoCache.size >= 32) infoCache.delete(infoCache.keys().next().value)
+      infoCache.set(key, {info, expires: Date.now() + (metadata ? 300000 : 15000)})
+      return info
+    } catch {
+      return emptyInfo
+    } finally {
+      infoInFlight.delete(key)
+      const next = waitingForProbe.shift()
+      if (next) next()
+      else activeProbes--
+    }
+  })()
+  infoInFlight.set(key, request)
+  return request
+}
+ipcMain.handle('get-link-info', (_event, url) => getLinkInfo(url, normalizeOptions(settings).quality))
+
+async function getMediaFile(directory, filename) {
+  if (typeof filename !== 'string' || !path.isAbsolute(filename) || !mediaExtension.test(filename)) return null
+  try {
+    const [root, file] = await Promise.all([fs.promises.realpath(directory), fs.promises.realpath(filename)])
+    const relative = path.relative(root, file)
+    if (!relative || relative === '..' || relative.startsWith('..' + path.sep) ||
+        path.isAbsolute(relative) || relative.includes(':') || !mediaExtension.test(file)) return null
+    const stat = await fs.promises.stat(file)
+    return stat.isFile() && stat.size > 0 ? { root, file, bytes: stat.size } : null
+  } catch {
+    return null
+  }
+}
+
+async function completedFile(owner, itemId) {
+  const stored = completedByOwner.get(owner)?.get(itemId)
+  if (!stored) return null
+  const media = await getMediaFile(stored.root, stored.file)
+  if (!media || media.file !== stored.file || media.root !== stored.root) return null
+  return media.file
+}
+
+ipcMain.handle('drag-download', async (event, itemId) => {
+  const file = await completedFile(event.sender, itemId)
+  if (!file) return false
+  try {
+    const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32, height: 32 })
+    event.sender.startDrag({ file, icon })
+    return true
+  } catch {
+    return false
+  }
+})
+
+ipcMain.handle('reveal-download', async (event, itemId) => {
+  const file = await completedFile(event.sender, itemId)
+  if (!file) return false
+  try {
+    shell.showItemInFolder(file)
+    return true
+  } catch {
+    return false
+  }
+})
+
+const titlePrefix = 'DOWNLOADASH_TITLE '
+const filePrefix = 'DOWNLOADASH_FILE '
+
+// A pipe chunk can split both a UTF-8 character and a JSON record.
+function readLines(stream, onLine) {
+  const decoder = new StringDecoder('utf8')
+  let remainder = ''
+  stream.on('data', chunk => {
+    const lines = (remainder + decoder.write(chunk)).split(/\r?\n/)
+    remainder = lines.pop()
+    for (const line of lines) onLine(line)
+  })
+  return () => {
+    remainder += decoder.end()
+    if (remainder) onLine(remainder)
+  }
+}
 
 function hasCookies() {
   return fs.existsSync(COOKIES) && fs.statSync(COOKIES).size > 0
 }
 
 // Контекст с путями для построения аргументов yt-dlp (см. download-args.js)
-function dlpCtx() {
-  return { ffmpeg: FFMPEG, cookiesPath: COOKIES, downloadPath: settings.downloadPath }
+function dlpCtx(downloadPath) {
+  return { ffmpeg: FFMPEG, cookiesPath: COOKIES, downloadPath }
 }
 
-// Скачать одно видео — возвращает Promise<'done'|'error'|'cancelled'>
-function downloadOne(event, url, index) {
-  return new Promise((resolve) => {
-    const DOWNLOADS = settings.downloadPath
-    if (!fs.existsSync(DOWNLOADS)) fs.mkdirSync(DOWNLOADS, { recursive: true })
+async function downloadOne(event, item, url, options) {
+  const { downloadPath } = options
+  if (!fs.existsSync(downloadPath)) fs.mkdirSync(downloadPath, { recursive: true })
+  const env = { ...process.env }
+  if (fs.existsSync(DENO)) env.DENO_EXECUTABLE = DENO
 
-    const env = Object.assign({}, process.env, {
-      DENO_EXECUTABLE: fs.existsSync(DENO) ? DENO : undefined
+  const progress = text => event.reply('queue-progress', { index: item.index, text })
+  let withCookies = hasCookies()
+  let format = options.format
+  if (!withCookies) progress('[info] No cookies — trying without auth...\n')
+
+  while (true) {
+    const args = [
+      '--no-simulate', '--no-quiet', '--progress', '--encoding', 'utf-8',
+      '--print', 'before_dl:' + titlePrefix + '%(title)j',
+      '--print', 'after_move:' + filePrefix + '%(.{title,filepath})j',
+      ...buildArgs(url, withCookies, { ...options, format }, dlpCtx(downloadPath))
+    ]
+    const proc = spawn(YTDLP, args, { env, windowsHide: true })
+    item.proc = proc
+    let output = ''
+    let finalPath = ''
+    function logLine(line) {
+      output = (output + line + '\n').slice(-65536)
+      progress(line + '\n')
+    }
+    function updateTitle(value) {
+      const title = cleanTitle(value)
+      if (title && item.title !== title) {
+        item.title = title
+        event.reply('queue-item-title', { index: item.index, title })
+      }
+    }
+    const flushOut = readLines(proc.stdout, line => {
+      try {
+        if (line.startsWith(titlePrefix)) {
+          updateTitle(JSON.parse(line.slice(titlePrefix.length)))
+        } else if (line.startsWith(filePrefix)) {
+          const metadata = JSON.parse(line.slice(filePrefix.length))
+          updateTitle(metadata.title)
+          finalPath = metadata.filepath
+        } else {
+          logLine(line)
+        }
+      } catch {
+        // Incomplete or malformed metadata cannot identify an output file.
+      }
     })
-
-    const useCookies = hasCookies()
-    if (!useCookies) {
-      event.reply('queue-progress', { index, text: '[info] No cookies — trying without auth...\n' })
+    const flushErr = readLines(proc.stderr, logLine)
+    const code = await new Promise((resolve, reject) => {
+      proc.once('error', reject)
+      proc.once('close', resolve)
+    })
+    flushOut()
+    flushErr()
+    item.proc = null
+    if (item.stopRequest) {
+      const stopped = await item.stopRequest
+      // If this attempt exited before taskkill found it, honour Stop before starting a fallback.
+      if (stopped || code !== 0) return 'cancelled'
     }
-
-    function startOne(withCookies) {
-      const args = buildArgs(url, withCookies, settings, dlpCtx())
-      downloadProc = spawn(YTDLP, args, { env })
-
-      let output = ''
-      let cancelled = false
-      downloadProc._cancelled = () => { cancelled = true }
-
-      downloadProc.stdout.on('data', (data) => {
-        const text = data.toString()
-        output += text
-        event.reply('queue-progress', { index, text })
-      })
-
-      downloadProc.stderr.on('data', (data) => {
-        const text = data.toString()
-        output += text
-        event.reply('queue-progress', { index, text })
-      })
-
-      downloadProc.on('close', (code) => {
-        downloadProc = null
-
-        if (cancelled) { resolve('cancelled'); return }
-        if (code === 0) { resolve('done'); return }
-
-        const authError = output.includes('Sign in') ||
-                          output.includes('bot') ||
-                          output.includes('HTTP Error 403') ||
-                          output.includes('cookies')
-
-        if (withCookies && authError) {
-          event.reply('queue-progress', { index, text: '[info] Auth error — retrying without cookies...\n' })
-          startOne(false)
-          return
-        }
-
-        // Запрошенный формат недоступен — фолбэк на H.264
-        const formatError = output.includes('Requested format is not available') ||
-                            output.includes('format is not available')
-
-        if (formatError && isYouTubeUrl(url) && (settings.format === 'webm' || settings.format === 'h265')) {
-          event.reply('queue-progress', { index, text: '[info] Формат недоступен для этого видео — скачиваем в MP4/H.264...\n' })
-          // Временно меняем формат на h264 для этого запуска
-          const savedFormat = settings.format
-          settings.format = 'h264'
-          const fallbackArgs = buildArgs(url, withCookies, settings, dlpCtx())
-          settings.format = savedFormat
-          
-          const fallbackProc = spawn(YTDLP, fallbackArgs, { env })
-          fallbackProc.stdout.on('data', (d) => event.reply('queue-progress', { index, text: d.toString() }))
-          fallbackProc.stderr.on('data', (d) => event.reply('queue-progress', { index, text: d.toString() }))
-          fallbackProc.on('close', (c) => {
-            downloadProc = null
-            resolve(c === 0 ? 'done' : 'error')
-          })
-          downloadProc = fallbackProc
-          return
-        }
-
-        resolve('error')
-      })
+    if (code === 0) {
+      item.media = await getMediaFile(downloadPath, finalPath)
+      if (item.media) return 'done'
+      progress('[error] The downloader did not produce a nonempty media file in the destination folder.\n')
+      return 'error'
     }
+    if (isVimeoLoginError(url, output)) return 'vimeo-login-required'
 
-    startOne(useCookies)
-  })
+    if (withCookies && /Sign in|bot|HTTP Error 403|cookies/.test(output)) {
+      withCookies = false
+      progress('[info] Auth error — retrying without cookies...\n')
+      continue
+    }
+    if (!options.audioOnly && !options.explicitFormat && format !== 'auto' && /format is not available/i.test(output)) {
+      format = 'auto'
+      progress('[info] Preferred format unavailable. Using automatic format selection.\n')
+      continue
+    }
+    return 'error'
+  }
 }
 
 // Проверка свободного места на диске через PowerShell
@@ -380,60 +607,82 @@ async function checkDiskSpace(downloadPath) {
 
 // Принимаем массив URL, обрабатываем по очереди
 ipcMain.on('download-queue', async (event, urls) => {
-  if (isDownloading) {
+  if (isDownloading || refreshingCookies) {
     event.reply('queue-error', 'busy')
     return
   }
 
-  // Проверяем все ссылки
-  const invalid = urls.filter(u => !isSupportedUrl(u))
-  if (invalid.length > 0) {
+  if (!Array.isArray(urls) || !urls.length) {
     event.reply('queue-error', 'invalid_url')
     return
   }
-
-  // Проверяем свободное место — предупреждаем если меньше 1GB
-  const freeGB = await checkDiskSpace(settings.downloadPath)
-  if (freeGB !== null && freeGB < 1) {
-    event.reply('queue-error', 'low_disk:' + freeGB.toFixed(1))
+  const items = urls.map(value => {
+    const row = typeof value === 'string' ? {url:value} : value || {}
+    const options = normalizeOptions(row, settings)
+    return { ...options, url:row.url, explicitFormat:row.format === options.format }
+  })
+  const invalid = items.map(({url}, i) => typeof url === 'string' && isSupportedUrl(url) ? -1 : i).filter(i => i >= 0)
+  if (invalid.length) {
+    event.reply('queue-error', 'invalid_url', invalid)
     return
   }
 
   isDownloading = true
-  let cancelled = false
-
-  // Сообщаем рендереру что очередь запущена — он заблокирует UI
-  event.reply('queue-started')
-
-  for (let i = 0; i < urls.length; i++) {
-    if (cancelled) break
-
-    event.reply('queue-item-start', i)
-    const result = await downloadOne(event, urls[i], i)
-    event.reply('queue-item-done', { index: i, result })
-
-    if (result === 'cancelled') {
-      cancelled = true
+  try {
+    const options = { ...settings }
+    const freeGB = await checkDiskSpace(options.downloadPath)
+    if (freeGB !== null && freeGB < 1) {
+      event.reply('queue-error', 'low_disk:' + freeGB.toFixed(1))
+      return
     }
+    const summary = { done: 0, cancelled: 0, error: 0, audioOnly: !!options.audioOnly }
+    event.reply('queue-started')
+    let audioDone = 0
+    for (const [index, row] of items.entries()) {
+      const itemId = ++nextItemId
+      const item = { itemId, index, owner: event.sender, proc: null, stopRequest: null }
+      activeDownload = item
+      event.reply('queue-item-start', { index, itemId })
+      let result
+      try {
+        result = await downloadOne(event, item, row.url, { ...options, ...row })
+        if (result === 'done' && row.audioOnly) audioDone++
+      } catch (error) {
+        event.reply('queue-progress', { index, text: '[error] ' + error.message + '\n' })
+        result = 'error'
+      }
+      activeDownload = null
+      summary[result === 'vimeo-login-required' ? 'error' : result]++
+      if (item.media) {
+        let completed = completedByOwner.get(event.sender)
+        if (!completed) completedByOwner.set(event.sender, completed = new Map())
+        completed.set(itemId, item.media)
+      }
+      event.reply('queue-item-done', {
+        index, result, itemId, title: item.title || '', bytes: item.media?.bytes ?? null, canOpen: !!item.media,
+        extension: item.media ? path.extname(item.media.file).slice(1).toLowerCase() : ''
+      })
+    }
+    if (urls.some(value => typeof value !== 'string')) summary.audioDone = audioDone
+    event.reply('queue-finished', summary)
+  } finally {
+    activeDownload = null
+    isDownloading = false
   }
-
-  isDownloading = false
-  event.reply('queue-finished')
 })
 
-// Отмена — убивает текущий процесс, очередь останавливается после него
-ipcMain.on('cancel-download', () => {
-  if (downloadProc) {
-    if (downloadProc._cancelled) downloadProc._cancelled()
-    // На Windows taskkill надёжнее чем SIGTERM/SIGKILL
-    try {
-      spawn('taskkill', ['/pid', downloadProc.pid.toString(), '/f', '/t'], { stdio: 'ignore' })
-    } catch (e) {
-      downloadProc.kill('SIGTERM')
-    }
-    setTimeout(() => {
-      try { downloadProc && downloadProc.kill('SIGKILL') } catch (e) {}
-    }, 200)
+// taskkill /T also stops the FFmpeg process that belongs to this yt-dlp attempt.
+ipcMain.on('cancel-download', async (event, itemId) => {
+  const item = activeDownload
+  if (!item || item.itemId !== itemId || item.owner !== event.sender || !item.proc?.pid || item.stopRequest) return
+  const proc = item.proc
+  item.stopRequest = new Promise((resolve, reject) => {
+    const killer = spawn('taskkill.exe', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+    killer.once('error', reject)
+    killer.once('close', code => resolve(code === 0))
+  }).catch(() => false)
+  if (!await item.stopRequest) {
+    item.stopRequest = null
+    if (activeDownload === item && item.proc === proc) event.reply('queue-cancel-failed', { itemId })
   }
-  isDownloading = false
 })

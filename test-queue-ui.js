@@ -1,0 +1,266 @@
+// Run with node test-queue-ui.js. IPC fixtures keep the test offline.
+// Pass a packaged app.asar to exercise the shipped renderer and preload.
+const path = require('node:path')
+const os = require('node:os')
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+
+if (!process.versions.electron) {
+  const tempRoot = fs.realpathSync(os.tmpdir())
+  const tempProfile = fs.mkdtempSync(path.join(tempRoot, 'downloadash-queue-qa-'))
+  let status
+  try {
+    const result = require('node:child_process').spawnSync(require('electron'), [__filename, ...process.argv.slice(2)], {
+      stdio: 'inherit', windowsHide: true, timeout: 30000,
+      env: { ...process.env, DOWNLOADASH_QA_PROFILE: tempProfile }
+    })
+    if (result.error) throw result.error
+    status = result.status
+  } finally {
+    const directory = fs.realpathSync(tempProfile)
+    assert.equal(path.dirname(directory), tempRoot)
+    assert.ok(path.basename(directory).startsWith('downloadash-queue-qa-'))
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+  process.exit(status ?? 1)
+}
+
+const { app, BrowserWindow, ipcMain } = require('electron')
+const appRoot = process.argv[2] ? path.resolve(process.argv[2]) : __dirname
+const profile = process.env.DOWNLOADASH_QA_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), 'downloadash-queue-qa-'))
+app.setPath('userData', profile)
+app.disableHardwareAcceleration()
+
+const calls = []
+let fileAvailable = true
+const config = {
+  'get-download-path': 'D:/fixture', 'get-browser': 'auto', 'get-quality': {},
+  'get-lang': 'ru', 'get-theme': 'dark', 'get-onboarding-done': true
+}
+for (const [name, value] of Object.entries(config)) ipcMain.handle(name, () => value)
+for (const name of ['download-queue', 'cancel-download', 'open-folder', 'update-cookies']) {
+  ipcMain.on(name, (_, arg) => calls.push({ name, arg }))
+}
+const longTitle='Clip 7000 — evening light along the coast after the storm, extended cut'
+const thumbnail='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xY4AAAAASUVORK5CYII='
+ipcMain.handle('get-link-info', (_, url) => {
+  const id=url.split('/').pop()
+  const formats=id==='7002'?['webm']:id==='7003'?[]:['h264','h265','webm']
+  return {title:id==='7000'?longTitle:'Clip '+id,thumbnail:id==='7000'?thumbnail:'',formats}
+})
+ipcMain.handle('drag-download', (_, itemId) => {
+  calls.push({ name: 'drag-download', arg: itemId })
+  return fileAvailable
+})
+ipcMain.handle('reveal-download', (_, itemId) => {
+  calls.push({ name: 'reveal-download', arg: itemId })
+  return fileAvailable
+})
+ipcMain.handle('choose-folder', () => 'D:/selected')
+
+const pause = () => new Promise(resolve => setTimeout(resolve, 20))
+async function until(check, description) {
+  const deadline = Date.now() + 4000
+  while (Date.now() < deadline) {
+    if (await check()) return
+    await pause()
+  }
+  throw Error(description)
+}
+
+app.whenReady().then(async () => {
+  try {
+    const win = new BrowserWindow({
+      width: 1100, height: 882, show: false,
+      webPreferences: { preload: path.join(appRoot, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: false }
+    })
+    const page = script => win.webContents.executeJavaScript(script, true)
+    const click = selector => page('document.querySelector(' + JSON.stringify(selector) + ').click()')
+    const readText = selector => page('document.querySelector(' + JSON.stringify(selector) + ').textContent')
+    const signal = (channel, payload) => win.webContents.send(channel, payload)
+    const matching = name => calls.filter(call => call.name === name)
+    const importLinks = async urls => {
+      await page(`
+        document.querySelector('#link-input').value = ${JSON.stringify(urls.join('\n'))};
+        document.querySelector('#link-input').dispatchEvent(new Event('input', {bubbles:true}));
+        document.querySelector('#queue-add').click();
+      `)
+    }
+
+    await win.loadFile(path.join(appRoot, 'index.html'))
+    await until(() => page("document.querySelector('#folder-display').textContent === 'D:/fixture'"), 'Settings were not loaded')
+    await page(`
+      window.testNotices = [];
+      window.Notification = class { static permission='granted'; constructor(_, options){ testNotices.push(options.body) } }
+      true
+    `)
+
+    const urls = Array.from({ length: 16 }, (_, i) => 'https://vimeo.com/' + (7000 + i))
+    await importLinks([...urls, urls[0], urls[4]])
+    await importLinks([urls[1]])
+    assert.equal(await page("document.querySelectorAll('.qrow').length"), 16)
+    await until(() => page("document.querySelector('.qrow').innerText.includes('Clip 7000')"), 'Preview title was not displayed')
+    const choices = row => page("Array.from(document.querySelectorAll('.qrow')["+row+"].querySelector('select').options, o=>o.value)")
+    const selectFormat = (row,value) => page(`
+      { const select=document.querySelectorAll('.qrow')[${row}].querySelector('select');
+        select.value=${JSON.stringify(value)}; select.dispatchEvent(new Event('change',{bubbles:true})); }
+    `)
+    assert.deepEqual(await choices(0),['h264','h265','webm'])
+    assert.deepEqual(await choices(2),['webm'])
+    assert.deepEqual(await choices(3),['auto'])
+    assert.equal(await page("document.querySelector('.qrow:nth-child(3) select').disabled"),true)
+    await until(()=>page("document.querySelector('.cover img').naturalWidth>0"), 'Preview did not load')
+    await page("document.querySelector('.qtitle').focus({preventScroll:true}); document.querySelector('.qtitle').dispatchEvent(new FocusEvent('focus'))")
+    await until(()=>page("document.querySelector('#title-tip').matches(':popover-open')"),'Full title did not open on keyboard focus')
+    assert.equal(await readText('#title-tip'), longTitle)
+    await click('.qrow .subs')
+    await click('.qrow .mode-switch button:last-child')
+    assert.deepEqual(await choices(0),['mp3','m4a','wav'])
+    await selectFormat(0,'wav')
+    assert.equal(await page("document.querySelector('.qrow .subs').hidden"),true)
+    assert.equal(await page("document.querySelector('.qrow .format-note').hidden"),false)
+    const inspectPicker = bottom => page(`
+      { const select=document.querySelector('.qrow select')
+        if (${bottom}) { select.style.position='fixed'; select.style.bottom='8px'; select.style.width='121px' }
+        select.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))
+        select.showPicker()
+        const anchor=select.getBoundingClientRect(), first=select.options[0].getBoundingClientRect()
+        const last=select.options[select.options.length-1].getBoundingClientRect()
+        ;({ open:select.matches(':open'), aligned:Math.abs(first.left-anchor.left)<12,
+            fits:first.top>=0 && last.bottom<=innerHeight, above:last.bottom<anchor.top, below:first.top>anchor.bottom })
+      }
+    `)
+    const dismissPicker = async () => {
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
+      win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
+      await until(()=>page("!document.querySelector('.qrow select').matches(':open')"),'Format menu did not close')
+    }
+    assert.deepEqual(await inspectPicker(false),{open:true,aligned:true,fits:true,above:false,below:true})
+    await dismissPicker()
+    assert.deepEqual(await inspectPicker(true),{open:true,aligned:true,fits:true,above:true,below:false})
+    await dismissPicker()
+    await page("document.querySelector('.qrow select').style.cssText=''")
+    await click('.qrow .mode-switch button:first-child')
+    assert.equal(await page("document.querySelector('.qrow .subs').getAttribute('aria-checked')"),'true')
+    await selectFormat(0,'webm')
+    await click('.qrow .mode-switch button:last-child')
+    assert.equal(await page("document.querySelector('.qrow select').value"),'wav')
+    await click('.qrow:nth-child(2) .subs')
+    await selectFormat(1,'h265')
+    await click('.rail-foot [data-theme-val=light]')
+    assert.equal(await page("document.documentElement.dataset.theme"),'light')
+    await click('.rail-foot [data-theme-val=dark]')
+    win.setContentSize(800,600)
+    await until(()=>page('innerWidth===800'), 'Window did not resize')
+    assert.equal(await page(`[...document.querySelectorAll('.qrow:first-child .mode-switch, .qrow:first-child .format-field, .qrow:first-child .qslot, #btn-folder')].every(el=>{
+      const r=el.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && r.width>0
+    })`), true)
+    win.setContentSize(1100,840)
+    await until(()=>page('innerWidth===1100'), 'Window did not restore')
+    await click('#btn-start')
+    await click('#btn-start')
+    await until(() => matching('download-queue').length > 0, 'Queue was not dispatched')
+    assert.deepEqual(matching('download-queue').map(call => call.arg), [
+      urls.map((url, index) => ({
+        url, audioOnly:index===0, subtitles:index===1, audioFormat:index===0?'wav':'mp3',
+        format:({0:'webm',1:'h265',2:'webm',3:'auto'})[index] || 'h264'
+      }))
+    ])
+
+    signal('queue-started')
+    signal('queue-item-start', { index: 0, itemId: 101 })
+    await until(() => page("!!document.querySelector('.st-active')"), 'No active card')
+    await click('.st-active .qslot')
+    await click('.qrow .qslot')
+    await until(() => matching('cancel-download').length > 0, 'No cancellation request')
+    assert.deepEqual(matching('cancel-download').map(call => call.arg), [101])
+    signal('queue-item-done', { index: 0, itemId: 101, result: 'cancelled' })
+    for (let i = 1; i < urls.length; i++) {
+      const itemId = i + 101
+      signal('queue-item-start', { index: i, itemId })
+      signal('queue-item-done', {
+        index: i, itemId, result: i === 1 ? 'vimeo-login-required' : 'done',
+        title: 'Downloaded ' + i, bytes: 1048576, canOpen: i >= 2, extension: i===2?'webm':'mp4'
+      })
+    }
+    signal('queue-finished', { done: 14, error: 1, cancelled: 1, audioDone: 0, audioOnly: false })
+    await until(() => page('testNotices.length === 1'), 'No completion notice')
+    assert.equal(await page('testNotices[0]'), await readText('#queue-status'))
+    assert.equal(await readText('#history-ok'), '14')
+    assert.equal(await readText('#history-err'), '1')
+    assert.equal(await readText('#history-total'), '14 МБ')
+    assert.match(await page("document.querySelector('.st-done').innerText"), /Downloaded 2/)
+    assert.equal(await page("document.getElementById('vimeo-tip').hidden"), false)
+    await click('#vimeo-dismiss')
+    assert.equal(await page("document.getElementById('vimeo-tip').hidden"), true)
+    assert.equal(await page("document.querySelector('.st-done .file-grip').draggable"), true)
+    assert.equal(await page("document.querySelector('.st-cancelled .file-grip').draggable"), false)
+    assert.equal(await page("document.querySelector('.st-done .qslot').draggable"), false)
+    const dragTitle = () => page("document.querySelector('.st-done .qtitle').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true}))")
+    assert.equal(await dragTitle(), false)
+    await until(() => matching('drag-download').length === 1, 'File drag did not start')
+    assert.equal(matching('drag-download')[0].arg, 103)
+    fileAvailable = false
+    await dragTitle()
+    await until(() => page("!document.querySelector('.st-done .qnote').hidden"), 'Missing drag source should be reported')
+    fileAvailable = true
+    await dragTitle()
+    await until(() => page("document.querySelector('.st-done .qnote').hidden"), 'Retry should clear the drag error')
+    assert.match(await readText('.st-done .qmeta'),/WebM/i)
+    await page("document.querySelector('.st-done .drag-handle').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true}))")
+    await until(()=>matching('drag-download').length===4,'Explicit file grip did not dispatch drag')
+    assert.equal(await readText('.st-done .qslot'), 'Показать в папке')
+    await click('.st-done .qslot')
+    await until(() => matching('reveal-download').length > 0, 'Completed file did not open')
+    assert.equal(matching('reveal-download')[0].arg, 103)
+    fileAvailable = false
+    await click('.st-done .qslot')
+    await until(() => page("!document.querySelector('.st-done .qnote').hidden"), 'A missing file needs an explanation')
+    fileAvailable = true
+    await click('.st-done .qslot')
+    await until(() => page("document.querySelector('.st-done .qnote').hidden"), 'A successful retry should clear the old error')
+
+    await click('.st-vimeo-login-required .qnote button')
+    assert.equal(await page("document.querySelector('.screen.active').id"), 'screen-settings')
+    await click('#lang-seg [data-lang-val=en]')
+    assert.equal(await readText('#history-total'), '14 MB')
+    assert.equal(await readText('.st-done .qslot'), 'Show in folder')
+    await click('#btn-choose-folder-2')
+    await until(() => readText('#folder-display').then(value => value === 'D:/selected'), 'Folder displays disagree')
+    await click('#btn-cookies')
+    await until(() => matching('update-cookies').length === 1, 'Refresh button did not dispatch')
+    signal('cookies-result', { success: true })
+    await click('.rail-btn[data-screen=home]')
+    await click('#btn-folder')
+    await until(() => matching('open-folder').length === 1, 'Folder button did not dispatch')
+    assert.match(await page("document.querySelector('.st-vimeo-login-required .qnote').innerText"), /Vimeo/)
+    await click('.st-cancelled .qslot')
+    await until(() => matching('download-queue').length === 2, 'Retry did not start')
+    assert.deepEqual(matching('download-queue')[1].arg, [{ url: urls[0], audioOnly: true, subtitles: false, format:'webm', audioFormat:'wav' }])
+    signal('queue-started')
+    signal('queue-item-start', { index: 0, itemId: 204 })
+    signal('queue-item-done', { index: 0, itemId: 204, result: 'done', title: 'Audio', bytes: 1024, canOpen: true })
+    signal('queue-finished', { done: 1, error: 0, cancelled: 0, audioOnly: true, audioDone: 1 })
+    await until(() => page('testNotices.length === 2'), 'No audio completion notice')
+    assert.match(await page('testNotices[1]'), /audio/i)
+    signal('queue-finished', {done:0,error:0,cancelled:1,audioDone:0})
+    await until(()=>readText('#queue-status').then(text=>text==='Download cancelled'),'No cancellation status')
+    assert.equal(await page('testNotices.length'),2)
+    await click('.rail-btn[data-screen=about]')
+    await click('#btn-help')
+    assert.equal(await page("document.querySelector('#doc-overlay').open"),true)
+    await click('#doc-close')
+    await click('.rail-btn[data-screen=history]')
+    await click('#btn-history-clear')
+    assert.equal(await readText('#history-ok'), '0')
+    assert.equal(await readText('#history-err'), '0')
+    await click('.rail-btn[data-screen=home]')
+    await click('#btn-clear')
+    assert.equal(await page("document.querySelectorAll('.qrow').length"), 0)
+    console.log('PASS Electron UI: 16 unique links, previews, format choices, captions, keyboard title, responsive controls, cancel, retry, drag, reveal, localization, history and notifications.')
+    app.exit(0)
+  } catch (error) {
+    console.error(error)
+    app.exit(1)
+  }
+})
