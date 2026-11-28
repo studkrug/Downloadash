@@ -54,7 +54,7 @@ const T = {
     'label-folder':'Папка загрузок','folder-desc':'Куда загружаются объекты?',
     'label-theme':'Тема приложения','label-lang':'Язык',
     'title-history':'История','m-done':'Готово','m-errors':'Ошибки','m-total':'Всего скачано',
-    'h-file':'Файл','h-time':'Время','h-size':'Размер','h-empty':'Пока пусто — скачанные файлы появятся здесь.','btn-history-clear':'Очистить историю',
+    'h-file':'Файл','h-time':'Дата и время','history-more':'Показать ещё','history-read-error':'Не удалось прочитать историю. Откройте раздел ещё раз.','history-clear-error':'Не удалось очистить историю. Попробуйте ещё раз.','history-write-error':'Не удалось сохранить одну из записей истории.','h-size':'Размер','h-empty':'Пока пусто — скачанные файлы появятся здесь.','btn-history-clear':'Очистить историю',
     'title-about':'О программе','about-sub':'Сохраняйте видео и аудио по ссылкам из YouTube, Vimeo, Instagram, Pinterest и ВКонтакте.',
     'about-welcome':'Как скачать видео','about-release':'Что нового',
     'about-license':'Лицензия MIT','about-disclaimer':'Дисклеймер','about-thirdparty':'Сторонние компоненты',
@@ -114,7 +114,7 @@ const T = {
     'label-folder':'Download folder','folder-desc':'Where are files saved?',
     'label-theme':'App theme','label-lang':'Language',
     'title-history':'History','m-done':'Done','m-errors':'Errors','m-total':'Total downloaded',
-    'h-file':'File','h-time':'Time','h-size':'Size','h-empty':'Empty for now — downloaded files will appear here.','btn-history-clear':'Clear history',
+    'h-file':'File','h-time':'Date and time','history-more':'Show more','history-read-error':'Could not read history. Reopen this section to retry.','history-clear-error':'Could not clear history. Please try again.','history-write-error':'A download could not be added to history.','h-size':'Size','h-empty':'Empty for now — downloaded files will appear here.','btn-history-clear':'Clear history',
     'title-about':'About','about-sub':'Save video and audio from YouTube, Vimeo, Instagram, Pinterest and VK.',
     'about-welcome':'How to download','about-release':'What\'s new',
     'about-license':'MIT License','about-disclaimer':'Disclaimer','about-thirdparty':'Third-party components',
@@ -154,6 +154,7 @@ function applyLang(){
   renderQueueStatus()
   renderTotal()
   for(const el of document.querySelectorAll('.h-size[data-bytes]')) el.textContent=displaySize(Number(el.dataset.bytes))
+  for(const el of historyList.querySelectorAll('time')) el.textContent=formatHistoryDate(Number(el.dataset.finished))
   for(const b of document.querySelectorAll('[data-lang],[data-lang-val]')){
     const active=(b.dataset.lang||b.dataset.langVal)===lang
     b.classList.toggle(b.dataset.lang?'active':'on', active)
@@ -163,6 +164,7 @@ function applyLang(){
 
 // ─── Роутер экранов ────────────────────────────────────────────────────────
 function showScreen(name){
+  if(name==='history') loadHistory()
   dismissTitle()
   document.querySelectorAll('.screen').forEach(s=> s.classList.toggle('active', s.id==='screen-'+name))
   document.querySelectorAll('.rail-btn').forEach(b=>{
@@ -215,7 +217,7 @@ let queueItems = []
 let activeQueue = []
 let lastSummary = null, queueErrorKey = ''
 let uiBusy = false
-let historyOk = 0, historyErr = 0, historyBytes = 0, historyRows = 0
+let historyBytes = 0, historyCursor = null, historyRequest = 0, historyWriteFailed = false
 
 // ─── Инициализация настроек ────────────────────────────────────────────────
 desktop.invoke('get-download-path').then(p=>{ folderDisplay.textContent=p; folderDisplay2.textContent=p })
@@ -491,7 +493,7 @@ document.getElementById('btn-clear').onclick=()=>{
   renderQueueStatus();updateImportMessage();updateRowControls()
 }
 // ─── Прогресс (per-row) ────────────────────────────────────────────────────
-let activeEntry=null, currentFileName='', currentBytes=0
+let activeEntry=null, currentBytes=0
 function setRowProgress(entry, percent){
   entry.percent=percent
   entry.fill.style.width=(percent??0)+'%'
@@ -504,18 +506,6 @@ function parseProgress(text){
   return m ? {percent:Math.min(100,Math.round(Number(m[1]))),bytes:m[2]?toBytes(Number(m[2]),m[3]):null} : null
 }
 function toBytes(val,unit){ const u={B:1,KiB:1024,MiB:1048576,GiB:1073741824,KB:1000,MB:1e6,GB:1e9}; return val*(u[unit]||0) }
-function extractFileName(text){
-  const m1=text.match(/\[download\] Destination: .+[\/\\](.+)/); if(m1) return m1[1]
-  const m2=text.match(/\[Merger\] Merging formats into "(.+)"/); if(m2) return m2[1]
-  const m3=text.match(/\[download\] (.+) has already been downloaded/); if(m3) return m3[1].split(/[\/\\]/).pop()
-  return null
-}
-function extractVideoId(url){
-  const m1=url.match(/[?&]v=([a-zA-Z0-9_-]{11})/); if(m1) return m1[1]
-  const m2=url.match(/(?:shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/); if(m2) return m2[1]
-  return null
-}
-
 function setDownloading(on){
   uiBusy=on
   btnStart.disabled=on
@@ -606,7 +596,6 @@ desktop.on('queue-progress', (e,{index,text,percent})=>{
     setRowProgress(activeEntry,Math.max(activeEntry.percent??0,percent))
     return
   }
-  const name=extractFileName(text); if(name) currentFileName=name
   const p=parseProgress(text)
   if(p){ setRowProgress(activeEntry,p.percent); if(p.bytes!==null) currentBytes=p.bytes }
   if(text.includes('[Merger]')) setRowProgress(activeEntry,100)
@@ -616,16 +605,14 @@ desktop.on('queue-item-title',(e,{index,title})=>{
   const entry=activeQueue[index]
   if(entry && title){entry.title=title;updateHeading(entry)}
 })
-desktop.on('queue-item-done', (e,{index,result,itemId,title,bytes:fileBytes,canOpen,extension})=>{
+desktop.on('queue-item-done', (e,{index,result,itemId,title,bytes:fileBytes,canOpen,extension,historySaved})=>{
   const entry=activeQueue[index]
-  const url=entry?.url||''
-  const vid=extractVideoId(url)
-  const name=title||entry?.title||currentFileName||(vid?('YouTube '+vid):(t('h-file')+' '+(index+1)))
   const bytes=fileBytes??currentBytes
-  currentFileName=''; currentBytes=0
+  currentBytes=0
   if(entry){ entry.itemId=itemId; entry.title=title||entry.title; entry.bytes=bytes; entry.extension=extension; entry.canOpen=!!canOpen; setRowState(entry,result) }
   if(result==='vimeo-login-required' && !tipShown){ tipShown=true; vimeoTip.hidden=false }
-  if(result!=='cancelled') addHistoryItem(name,result==='done',bytes)
+  if(historySaved===false) historyWriteFailed=true
+  if(result!=='cancelled' && document.querySelector('#screen-history').classList.contains('active')) loadHistory()
   activeEntry=null
   updateRowControls()
 })
@@ -667,7 +654,6 @@ desktop.on('queue-error', (e,reason,indices=[])=>{
 })
 
 // ─── История ───────────────────────────────────────────────────────────────
-function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
 function displaySize(bytes){
   if(!bytes||bytes<=0) return '—'
   const units=lang==='ru'?['КБ','МБ','ГБ']:['KB','MB','GB']
@@ -678,27 +664,72 @@ function displaySize(bytes){
 function renderTotal(){
   historyTotalEl.textContent=historyBytes?displaySize(historyBytes):(lang==='ru'?'0 МБ':'0 MB')
 }
-function addHistoryItem(name, success, bytes){
-  const now=new Date()
-  const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')
-  if(success){ historyOk++; historyOkEl.textContent=historyOk; if(bytes>0) historyBytes+=bytes }
-  else { historyErr++; historyErrEl.textContent=historyErr }
-  renderTotal()
-  if(historyRows===0) historyList.innerHTML=''
-  historyRows++
-  const disp=name
-  const row=document.createElement('div'); row.className='h-row'+(success?'':' err')
-  row.innerHTML='<span class="h-file" title="'+escapeHtml(disp)+'">'+escapeHtml(disp)+'</span>'+
-                '<span class="h-time">'+time+'</span>'+
-                '<span class="h-size">'+(success?displaySize(bytes):'—')+'</span>'
-  if(success) row.querySelector('.h-size').dataset.bytes=String(bytes||0)
-  historyList.insertBefore(row, historyList.firstChild)
+const historyMore=document.getElementById('history-more')
+const historyFeedback=document.getElementById('history-feedback')
+const dateFormats=Object.fromEntries(['ru','en'].map(locale=>[locale,new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})]))
+function formatHistoryDate(value){return (dateFormats[lang]||dateFormats.ru).format(value)}
+
+function historyRow(item){
+  const row=document.createElement('div')
+  row.className=item.success?'h-row':'h-row err'
+  const name=document.createElement('span')
+  name.className='h-file'; name.textContent=name.title=item.name
+  const time=document.createElement('time')
+  time.className='h-time'; time.dataset.finished=item.finished
+  time.dateTime=new Date(item.finished).toISOString()
+  time.textContent=formatHistoryDate(item.finished)
+  const size=document.createElement('span')
+  size.className='h-size'; size.textContent=item.success?displaySize(item.bytes):'—'
+  if(item.success) size.dataset.bytes=item.bytes
+  row.append(name,time,size)
+  return row
 }
-document.getElementById('btn-history-clear').addEventListener('click', ()=>{
-  historyOk=0; historyErr=0; historyBytes=0; historyRows=0
-  historyOkEl.textContent='0'; historyErrEl.textContent='0'; renderTotal()
-  historyList.innerHTML='<div class="h-empty" data-i18n="h-empty">'+t('h-empty')+'</div>'
-})
+function historyMessage(key){
+  if(key) historyFeedback.dataset.i18n=key
+  else delete historyFeedback.dataset.i18n
+  historyFeedback.textContent=key?t(key):''
+}
+async function loadHistory(before=null){
+  const request=++historyRequest
+  historyMore.disabled=true
+  try {
+    const {items,more,totals}=await desktop.invoke('get-history',before)
+    if(request!==historyRequest) return
+    if(!before){
+      historyList.replaceChildren()
+      historyOkEl.textContent=totals.ok
+      historyErrEl.textContent=totals.count-totals.ok
+      historyBytes=totals.bytes; renderTotal()
+      if(!items.length){
+        const empty=document.createElement('div')
+        empty.className='h-empty'; empty.dataset.i18n='h-empty'; empty.textContent=t('h-empty')
+        historyList.append(empty)
+      }
+    }
+    historyList.append(...items.map(historyRow))
+    historyCursor=items.at(-1)?.id??null
+    historyMore.hidden=!more
+    historyMessage(historyWriteFailed?'history-write-error':null)
+  } catch {
+    if(request===historyRequest) historyMessage('history-read-error')
+  } finally {
+    if(request===historyRequest) historyMore.disabled=false
+  }
+}
+historyMore.onclick=()=>{if(historyCursor) loadHistory(historyCursor)}
+document.getElementById('btn-history-clear').onclick=async event=>{
+  const button=event.currentTarget
+  button.disabled=true
+  try {
+    await desktop.invoke('clear-history')
+    historyWriteFailed=false
+    await loadHistory()
+  } catch {
+    historyMessage('history-clear-error')
+  } finally {
+    button.disabled=false
+  }
+}
 
 // ─── Легалы / release notes ────────────────────────────────────────────────
 function openDoc(key){

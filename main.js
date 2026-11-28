@@ -16,6 +16,13 @@ const DENO    = path.join(IS_DEV ? __dirname : RESOURCES, 'bin', 'deno.exe')
 const COOKIES = path.join(app.getPath('userData'), 'youtube-cookies.txt')
 const DEFAULT_DOWNLOADS = path.join(os.homedir(), 'Downloads')
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
+let historyStore
+function history() {
+  historyStore ??= require('./history.cjs').openHistory(path.join(app.getPath('userData'), 'history.sqlite'))
+  return historyStore
+}
+ipcMain.handle('get-history', (_event, before) => history().page(before))
+ipcMain.handle('clear-history', () => history().clear())
 
 // ─── Настройки ────────────────────────────────────────────────────────────────
 
@@ -639,21 +646,19 @@ async function downloadOne(event, item, url, options) {
   }
 }
 
-// Проверка свободного места на диске через PowerShell
+// Check the destination volume even when the download directory does not exist yet.
 async function checkDiskSpace(downloadPath) {
-  try {
-    const { execSync } = require('child_process')
-    const drive = downloadPath.split(':')[0] + ':'
-    const result = execSync(
-      `powershell -NoProfile -Command "(Get-PSDrive ${drive.replace(':', '')}).Free"`,
-      { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }
-    ).trim()
-    const freeBytes = parseInt(result)
-    if (!isNaN(freeBytes)) {
-      return freeBytes / (1024 * 1024 * 1024)
+  let directory = path.resolve(downloadPath)
+  while (true) {
+    try {
+      const stats = await fs.promises.statfs(directory)
+      return stats.bavail * stats.bsize / (1024 ** 3)
+    } catch (error) {
+      const parent = path.dirname(directory)
+      if (error.code !== 'ENOENT' || parent === directory) return null
+      directory = parent
     }
-  } catch (e) {}
-  return null
+  }
 }
 
 // Принимаем массив URL, обрабатываем по очереди
@@ -709,8 +714,14 @@ ipcMain.on('download-queue', async (event, urls) => {
         if (!completed) completedByOwner.set(event.sender, completed = new Map())
         completed.set(itemId, item.media)
       }
+      let historySaved = true
+      if (result !== 'cancelled') {
+        const name = item.title || (item.media ? path.basename(item.media.file) : new URL(row.url).hostname)
+        try { history().add(name, result === 'done', item.media?.bytes) }
+        catch { historySaved = false }
+      }
       event.reply('queue-item-done', {
-        index, result, itemId, title: item.title || '', bytes: item.media?.bytes ?? null, canOpen: !!item.media,
+        index, result, itemId, historySaved, title: item.title || '', bytes: item.media?.bytes ?? null, canOpen: !!item.media,
         extension: item.media ? path.extname(item.media.file).slice(1).toLowerCase() : ''
       })
     }

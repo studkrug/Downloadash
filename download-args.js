@@ -103,7 +103,7 @@ function buildArgs(url, withCookies, settings, ctx) {
   if (options.audioOnly) {
     args.push('-f', 'ba/b', '--extract-audio', '--audio-format', options.audioFormat, '--audio-quality', '0')
   } else {
-    args.push('--sleep-requests', '3', '--sleep-interval', '2', '--max-sleep-interval', '7', ...buildFormatArg(options))
+    args.push(...buildFormatArg(options))
     if (options.subtitles) {
       args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt/best', '--convert-subs', 'srt')
     }

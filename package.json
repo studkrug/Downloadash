@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Downloadash video and audio downloader",
   "author": "Manrust",
   "main": "main.js",
@@ -38,6 +38,7 @@
     },
     "files": [
       "main.js",
+      "history.cjs",
       "preload.cjs",
       "download-args.js",
       "index.html",

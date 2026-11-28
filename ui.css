@@ -212,12 +212,13 @@ svg { display: block; width: 22px; height: 22px; flex: none; fill: none; stroke:
 .m-card { margin-top: 6px; font-size: 25px; font-variant-numeric: tabular-nums; }
 .ok .m-card { color: var(--green); }
 .err .m-card { color: var(--error); }
-.h-head, .h-row { display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) 75px 80px; gap: 12px; padding: 10px 2px; }
+.h-head, .h-row { display: grid; align-items: baseline; grid-template-columns: minmax(0,1fr) 145px 80px; gap: 12px; padding: 10px 2px; }
 .h-file { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .h-empty { padding: 20px 0; }
 .h-row.err .h-file { color: var(--error); }
 .h-time, .h-size { font-variant-numeric: tabular-nums; color: var(--sub); font-size: 13px; }
-#history-clear-wrap { margin-top: 18px; }
+#history-clear-wrap { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+#history-feedback:not(:empty) { color: var(--error); margin-top: 10px; }
 .platform-icons { display: flex; gap: 15px; align-items: center; margin-bottom: 12px; }
 .platform-icons img { height: 22px; width: 23px; object-fit: contain; opacity: .78; }
 [data-theme="light"] .platform-icons img { filter: invert(1); }

@@ -67,11 +67,13 @@ function harness(options = {}) {
   let diskChecks = 0
   const replacements = {
     electron, 'electron-updater': {},
+    './history.cjs': { openHistory: () => (options.openHistory || require('./history.cjs').openHistory)(':memory:') },
     fs: {
       existsSync: file => file.endsWith('settings.json') || file === settings.downloadPath ||
         (options.cookies && file.endsWith('cookies.txt')),
       readFileSync: () => JSON.stringify(settings), statSync: () => ({ size: 64 }),
       promises: {
+        async statfs() { return {bsize:1, bavail:options.lowDiskOnce && !diskChecks++ ? 1000 : 1e11} },
         async realpath(file) {
           const resolved = path.resolve(file)
           if (resolved === path.resolve(settings.downloadPath)) return resolved
@@ -85,7 +87,7 @@ function harness(options = {}) {
         }
       }
     },
-    child_process: { spawn, execSync: () => String(options.lowDiskOnce && !diskChecks++ ? 1000 : 1e11) }
+    child_process: { spawn }
   }
   const code = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8')
   vm.runInNewContext(code, {
@@ -105,8 +107,52 @@ function harness(options = {}) {
     downloads[index].emit('close', 0)
   }
   const drag = (id, owner = event) => handlers['drag-download'](owner, id)
-  return { start, cancel, open, drag, drags, getTitle, getInfo, finish, data, downloads, kills, files, opened }
+  return { start, cancel, open, drag, drags, getTitle, getInfo, finish, data, downloads, kills, files, opened,
+    history: before=>handlers['get-history'](event,before), clearHistory:()=>handlers['clear-history'](event) }
 }
+
+test('download history is independent of queue and media files', async () => {
+  const q=harness()
+  const run=q.start([youtube,vimeo])
+  await tick()
+  q.finish(0)
+  await tick()
+  q.downloads[1].emit('close',1)
+  await run
+  const {items,totals}=q.history()
+  assert.deepEqual({...totals},{count:2,ok:1,bytes:512})
+  assert.deepEqual(items.map(item=>item.success),[0,1])
+  assert.ok(items.every(item=>item.finished>0))
+  q.clearHistory()
+  assert.equal(q.history().items.length,0)
+  assert.equal(q.files.size,1)
+})
+
+test('a history storage failure does not turn a saved download into a failure', async () => {
+  const q=harness({openHistory(){ throw Error('disk unavailable') }})
+  const run=q.start([youtube])
+  await tick()
+  q.finish(0)
+  await run
+  const [done]=q.data('queue-item-done')
+  assert.equal(done.result,'done')
+  assert.equal(done.historySaved,false)
+})
+
+test('all history pages remain available until cleared, including records with the same title', () => {
+  const history=require('./history.cjs').openHistory(':memory:')
+  try {
+    for(let i=0;i<225;i++) history.add('Repeated title',true,100)
+    const first=history.page()
+    const second=history.page(first.items.at(-1).id)
+    const third=history.page(second.items.at(-1).id)
+    assert.deepEqual([first.more,second.more,third.more],[true,true,false])
+    assert.equal(first.totals.bytes,22500)
+    assert.equal(new Set([...first.items,...second.items,...third.items].map(r=>r.id)).size,225)
+    history.clear()
+    assert.equal(history.page().items.length,0)
+  } finally { history.close() }
+})
 
 test('a format fallback is cancellable during merging, and the next item still finishes', async () => {
   const q = harness()
@@ -132,6 +178,7 @@ test('a format fallback is cancellable during merging, and the next item still f
   q.finish(2)
   await run
   assert.deepEqual(q.data('queue-item-done').map(item => item.result), ['cancelled', 'done'])
+  assert.equal(q.history().totals.count,1)
   assert.deepEqual({ ...q.data('queue-finished')[0] }, { done: 1, cancelled: 1, error: 0, audioOnly: false })
 })
 
@@ -264,7 +311,7 @@ test('structured UTF-8 title and final audio path survive partial and coalesced 
   assert.deepEqual({ ...q.data('queue-item-title')[0] }, { index: 0, title: 'Тест «Звук» 2026' })
   const id = q.data('queue-item-start')[0].itemId
   assert.deepEqual({ ...q.data('queue-item-done')[0] }, {
-    index: 0, result: 'done', title: 'Тест «Звук» 2026', itemId: id, bytes: 176452, canOpen: true, extension:'mp3'
+    index: 0, result: 'done', title: 'Тест «Звук» 2026', itemId: id, bytes: 176452, canOpen: true, extension:'mp3', historySaved:true
   })
   assert.ok(q.data('queue-progress').some(({text}) => text.includes('98.0%')))
   assert.equal(await q.open(id, { sender: {} }), false)

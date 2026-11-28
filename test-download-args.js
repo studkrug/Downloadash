@@ -68,6 +68,7 @@ ok('audio and storyboard thumbnails do not imply a video codec', availableFormat
 for (const format of ['h264','h265','webm','auto']) {
   const args = buildArgs('https://vimeo.com/123', false, {format, quality:'720', subtitles:true}, ctx)
   const selector = args[args.indexOf('-f') + 1]
+  ok(format + ' uses downloader defaults for pacing', !args.some(arg => ['--sleep-requests','--sleep-interval','--max-sleep-interval','--limit-rate'].includes(arg)))
   ok(format + ' never exceeds the resolution limit', selector.split('/').every(branch => branch.includes('[height<=720]')))
   ok(format + ' requests subtitles for video', args.includes('--write-subs') && args.includes('--convert-subs'))
 }

@@ -30,6 +30,9 @@ const appRoot = process.argv[2] ? path.resolve(process.argv[2]) : __dirname
 const profile = process.env.DOWNLOADASH_QA_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), 'downloadash-queue-qa-'))
 app.setPath('userData', profile)
 app.disableHardwareAcceleration()
+const history=require(path.join(appRoot,'history.cjs')).openHistory(path.join(profile,'history.sqlite'))
+ipcMain.handle('get-history',(_,before)=>history.page(before))
+ipcMain.handle('clear-history',()=>history.clear())
 
 const calls = []
 let fileAvailable = true
@@ -86,7 +89,10 @@ app.whenReady().then(async () => {
       assert.ok(!pic.isEmpty())
       fs.writeFileSync(path.join(process.env.DOWNLOADASH_QA_CAPTURES,name+'.png'),pic.toPNG())
     }
-    const signal = (channel, payload) => win.webContents.send(channel, payload)
+    const signal = (channel, payload) => {
+      if(channel==='queue-item-done' && payload.result!=='cancelled') history.add(payload.title||'Clip',payload.result==='done',payload.bytes)
+      win.webContents.send(channel,payload)
+    }
     const matching = name => calls.filter(call => call.name === name)
     const importLinks = async urls => {
       await page(`
@@ -209,7 +215,9 @@ app.whenReady().then(async () => {
     signal('queue-finished', { done: 14, error: 1, cancelled: 1, audioDone: 0, audioOnly: false })
     await until(() => page('testNotices.length === 1'), 'No completion notice')
     assert.equal(await page('testNotices[0]'), await readText('#queue-status'))
-    assert.equal(await readText('#history-ok'), '14')
+    await click('.rail-btn[data-screen=history]')
+    await until(()=>readText('#history-ok').then(n=>n==='14'),'Saved totals missing')
+    await click('.rail-btn[data-screen=home]')
     assert.equal(await readText('#history-err'), '1')
     assert.equal(await readText('#history-total'), '14 МБ')
     assert.match(await page("document.querySelector('.st-done').innerText"), /Downloaded 2/)
@@ -292,7 +300,7 @@ app.whenReady().then(async () => {
       await click('[data-doc=release]')
       const title=await readText('#doc-title')
       assert.ok(title.includes(await readText('#about-version')))
-      assert.match(await readText('#doc-body'),language==='ru'?/пошаговая инструкция/:/illustrated guide/)
+      assert.match(await readText('#doc-body'),language==='ru'?/История хранится/:/History is saved locally/)
       assert.equal(await page("document.querySelector('#download-guide').hidden"),true)
       await click('#doc-close')
     }
@@ -313,8 +321,15 @@ app.whenReady().then(async () => {
     await click('.st-done .remove-link')
     assert.equal(await page("document.querySelectorAll('.qrow').length"),15)
     await click('.rail-btn[data-screen=history]')
+    await until(()=>readText('#history-ok').then(n=>n==='15'),'Audio record missing')
+    await win.loadFile(path.join(appRoot,'index.html'))
+    await until(()=>page("document.querySelector('#folder-display')?.textContent==='D:/fixture'"),'Profile reload failed')
+    assert.equal(await page("document.querySelectorAll('.qrow').length"),0)
+    await click('.rail-btn[data-screen=history]')
+    await until(()=>page("document.querySelectorAll('#history-list .h-row').length===16"),'Saved history did not survive restart')
+    assert.equal(await readText('#history-ok'),'15')
     await click('#btn-history-clear')
-    assert.equal(await readText('#history-ok'), '0')
+    await until(()=>readText('#history-ok').then(n=>n==='0'),'History clear did not finish')
     assert.equal(await readText('#history-err'), '0')
     await click('.rail-btn[data-screen=home]')
     await click('#btn-clear')
