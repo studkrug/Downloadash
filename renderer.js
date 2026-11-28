@@ -600,8 +600,12 @@ desktop.on('queue-cancel-failed', (e,{itemId})=>{
   }
 })
 
-desktop.on('queue-progress', (e,{index,text})=>{
+desktop.on('queue-progress', (e,{index,text,percent})=>{
   if(!activeEntry || activeEntry!==activeQueue[index]) return
+  if(Number.isFinite(percent)){
+    setRowProgress(activeEntry,Math.max(activeEntry.percent??0,percent))
+    return
+  }
   const name=extractFileName(text); if(name) currentFileName=name
   const p=parseProgress(text)
   if(p){ setRowProgress(activeEntry,p.percent); if(p.bytes!==null) currentBytes=p.bytes }

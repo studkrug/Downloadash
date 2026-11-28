@@ -9,6 +9,33 @@ const youtube = 'https://youtu.be/example1234'
 const vimeo = 'https://vimeo.com/123'
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+test('a two-stream download has one percentage across video and audio', async () => {
+  const q=harness()
+  const run=q.start([youtube])
+  await tick()
+  const proc=q.downloads[0]
+  assert.ok(proc.args.includes('--progress-template'))
+  const line=text=>proc.stdout.emit('data',text+'\n')
+  const update=(id,bytes,total)=>line('DOWNLOADASH_PROGRESS '+JSON.stringify([id,{status:'downloading',downloaded_bytes:bytes,total_bytes:total}]))
+  update('subtitle',50,50)
+  line('DOWNLOADASH_STREAMS '+JSON.stringify([{format_id:'video',filesize:750},{format_id:'audio',filesize_approx:250}]))
+  update('video',375,750)
+  update('video',750,750)
+  update('audio',0,250)
+  update('subtitle',90,100)
+  update('audio',125,250)
+  update('audio',250,250)
+  assert.deepEqual(q.data('queue-progress').map(e=>e.percent).filter(Number.isFinite),[38,75,75,88,100])
+  line('DOWNLOADASH_STREAMS '+JSON.stringify([{format_id:'a'},{format_id:'b'}]))
+  update('a',100,100)
+  update('b',100,100)
+  line('DOWNLOADASH_STREAMS []')
+  update('combined',33,100)
+  assert.deepEqual(q.data('queue-progress').map(e=>e.percent).filter(Number.isFinite).slice(-3),[50,100,33])
+  q.finish(0)
+  await run
+})
+
 // Run the registered Electron handlers, substituting only OS and Electron I/O.
 function harness(options = {}) {
   const handlers = {}

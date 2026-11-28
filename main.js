@@ -480,6 +480,38 @@ ipcMain.handle('reveal-download', async (event, itemId) => {
 
 const titlePrefix = 'DOWNLOADASH_TITLE '
 const filePrefix = 'DOWNLOADASH_FILE '
+const streamsPrefix = 'DOWNLOADASH_STREAMS '
+const progressPrefix = 'DOWNLOADASH_PROGRESS '
+
+// A video and its audio track can arrive as separate downloads, each with its own 0–100%.
+function transferPlan(formats) {
+  const streams = new Map()
+  if (!Array.isArray(formats)) return streams
+  const sizeOf = format => Number(format.filesize || format.filesize_approx)
+  const bySize = formats.every(format => sizeOf(format) > 0)
+  for (const format of formats) {
+    streams.set(String(format.format_id), { weight: bySize ? sizeOf(format) : 1, fraction: 0 })
+  }
+  return streams
+}
+
+function transferPercent(streams, id, update) {
+  const total = update.total_bytes || update.total_bytes_estimate
+  const fraction = update.status === 'finished' ? 1 :
+    total > 0 ? update.downloaded_bytes / total : parseFloat(update._percent_str) / 100
+  if (!Number.isFinite(fraction)) return null
+  const value = Math.min(1, Math.max(0, fraction))
+  if (!streams.size) return Math.round(100 * value)
+  const current = streams.get(String(id))
+  if (!current) return null
+  current.fraction = Math.max(current.fraction, value)
+  let completed = 0, weight = 0
+  for (const stream of streams.values()) {
+    weight += stream.weight
+    completed += stream.weight * stream.fraction
+  }
+  return completed < weight ? Math.min(99, Math.round(100 * completed / weight)) : 100
+}
 
 // A pipe chunk can split both a UTF-8 character and a JSON record.
 function readLines(stream, onLine) {
@@ -520,6 +552,8 @@ async function downloadOne(event, item, url, options) {
     const args = [
       '--no-simulate', '--no-quiet', '--progress', '--encoding', 'utf-8',
       '--print', 'before_dl:' + titlePrefix + '%(title)j',
+      '--print', 'before_dl:' + streamsPrefix + '%(requested_formats.:.{format_id,filesize,filesize_approx}|[])j',
+      '--progress-template', 'download:' + progressPrefix + '[%(info.format_id)j,%(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,_percent_str})j]',
       '--print', 'after_move:' + filePrefix + '%(.{title,filepath})j',
       ...buildArgs(url, withCookies, { ...options, format }, dlpCtx(downloadPath))
     ]
@@ -527,7 +561,24 @@ async function downloadOne(event, item, url, options) {
     item.proc = proc
     let output = ''
     let finalPath = ''
+    let streams = new Map()
+    let planReady = false
     function logLine(line) {
+      if (line.startsWith(streamsPrefix)) {
+        try { streams = transferPlan(JSON.parse(line.slice(streamsPrefix.length))) }
+        catch { streams = new Map() }
+        planReady = true
+        return
+      }
+      if (line.startsWith(progressPrefix)) {
+        if (!planReady) return
+        try {
+          const [id, update] = JSON.parse(line.slice(progressPrefix.length))
+          const percent = transferPercent(streams, id, update)
+          if (percent !== null) event.reply('queue-progress', { index: item.index, text: '', percent })
+        } catch { /* A malformed progress update does not affect the media file. */ }
+        return
+      }
       output = (output + line + '\n').slice(-65536)
       progress(line + '\n')
     }
