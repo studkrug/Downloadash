@@ -37,11 +37,11 @@ ipcMain.handle('clear-history',()=>history.clear())
 const calls = []
 let fileAvailable = true
 const config = {
-  'get-download-path': 'D:/fixture', 'get-browser': 'auto', 'get-quality': {},
+  'get-download-path': 'D:/fixture', 'get-sessions': {sites:[],warning:false}, 'get-quality': {},
   'get-lang': 'ru', 'get-theme': 'dark', 'get-onboarding-done': true
 }
 for (const [name, value] of Object.entries(config)) ipcMain.handle(name, () => value)
-for (const name of ['download-queue', 'cancel-download', 'open-folder', 'update-cookies']) {
+for (const name of ['download-queue', 'cancel-download', 'open-folder', 'update-cookies','retry-update','install-update']) {
   ipcMain.on(name, (_, arg) => calls.push({ name, arg }))
 }
 const longTitle='Clip 7000 — evening light along the coast after the storm, extended cut'
@@ -106,6 +106,22 @@ app.whenReady().then(async () => {
 
     await win.loadFile(path.join(appRoot, 'index.html'))
     await until(() => page("document.querySelector('#folder-display').textContent === 'D:/fixture'"), 'Settings were not loaded')
+    signal('update-status','downloading')
+    await until(()=>readText('#update-banner').then(text=>text.includes('Загружается')), 'Update download status')
+    signal('update-status','failed')
+    await until(()=>readText('#update-banner').then(text=>text.includes('повторить')), 'Update retry in Russian')
+    await click('[data-lang=en]')
+    assert.match(await readText('#update-banner'), /retry/)
+    await click('#update-banner')
+    await until(()=>matching('retry-update').length===1, 'Retry command')
+    assert.equal(matching('install-update').length,0)
+    signal('update-status','ready')
+    await until(()=>readText('#update-banner').then(text=>text.includes('install')), 'Retry recovered')
+    await click('#update-banner')
+    await until(()=>matching('install-update').length===1, 'Install command')
+    signal('update-status','idle')
+    await until(()=>page("document.querySelector('#update-banner').hidden"), 'No update available')
+    await click('[data-lang=ru]')
     await page(`
       window.testNotices = [];
       window.Notification = class { static permission='granted'; constructor(_, options){ testNotices.push(options.body) } }
@@ -272,7 +288,11 @@ app.whenReady().then(async () => {
     await until(() => readText('#folder-display').then(value => value === 'D:/selected'), 'Folder displays disagree')
     await click('#btn-cookies')
     await until(() => matching('update-cookies').length === 1, 'Refresh button did not dispatch')
-    signal('cookies-result', { success: true })
+    signal('cookies-result', {success:true,message:'saved',sites:['youtube']})
+    await until(()=>page("!document.querySelector('#btn-remove-session').hidden"),'Saved session was not shown')
+    await click('#btn-remove-session')
+    await until(()=>matching('update-cookies').length===2,'Remove session was not dispatched')
+    signal('cookies-result',{success:true,message:'removed',sites:[]})
     await click('.rail-btn[data-screen=home]')
     await click('#btn-folder')
     await until(() => matching('open-folder').length === 1, 'Folder button did not dispatch')
@@ -302,7 +322,7 @@ app.whenReady().then(async () => {
       await click('[data-doc=release]')
       const title=await readText('#doc-title')
       assert.ok(title.includes(await readText('#about-version')))
-      assert.match(await readText('#doc-body'),language==='ru'?/Название ролика/:/The video title/)
+      assert.match(await readText('#doc-body'),language==='ru'?/Сессии сервисов/:/Service sessions/)
       assert.equal(await page("document.querySelector('#download-guide').hidden"),true)
       await click('#doc-close')
     }
@@ -348,7 +368,13 @@ app.whenReady().then(async () => {
     await until(()=>readText('.qtitle').then(title=>title==='Early title'),'Partial title was not applied')
     assert.equal(await page("document.querySelector('.qrow select').value"),'h265')
     finishSlowProbe({title:'Early title',formats:['webm']})
-    signal('queue-finished',{done:0,error:0,cancelled:1,audioDone:0})
+    const unreadableFile='D:/fixture/'+('x'.repeat(140))+'.mp4'
+    signal('queue-item-start',{index:0,itemId:301})
+    signal('queue-item-done',{index:0,itemId:301,result:'error',canOpen:false,unreadableFile})
+    signal('queue-finished',{done:0,error:1,cancelled:0,audioDone:0})
+    await until(()=>readText('.st-error .qnote').then(text=>text.includes(unreadableFile) && text.includes('другую папку')),
+      'Damaged output should identify the file and explain how to retry')
+    assert.equal(await page("document.querySelector('.st-error .qnote').scrollWidth<=document.querySelector('.st-error').clientWidth"),true)
     await until(()=>page("document.querySelector('.qrow select').value==='webm'"),'Retry did not get newly discovered format')
     console.log('PASS Electron UI: 16 unique links, previews, format choices, captions, keyboard title, responsive controls, cancel, retry, drag, reveal, localization, history and notifications.')
     app.exit(0)

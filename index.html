@@ -121,21 +121,19 @@
           <div class="set-block">
             <div class="set-row">
               <div class="set-main">
-                <div class="set-label" data-i18n="label-browser">Браузер и куки</div>
-                <div class="set-desc" data-i18n="browser-desc">Откуда брать авторизацию для сервисов?</div>
+                <div class="set-label" data-i18n="label-browser">Сессия сервиса</div>
+                <div class="set-desc" data-i18n="browser-desc">Для роликов, доступных после входа, выберите сервис и свой файл cookies.txt в формате Netscape.</div>
               </div>
-              <div class="set-control">
-                <select class="sel" id="browser-select">
-                  <option value="auto" data-i18n="browser-auto">Авто</option>
-                  <option value="chrome">Chrome</option>
-                  <option value="opera">Opera</option>
-                  <option value="firefox">Firefox</option>
-                  <option value="edge">Edge</option>
+              <div class="set-control session-controls">
+                <select class="sel" id="session-service">
+                  <option value="youtube">YouTube</option>
+                  <option value="vimeo">Vimeo</option>
+                  <option value="instagram">Instagram</option>
                 </select>
-                <button class="btn-secondary" id="btn-cookies"><span data-i18n="btn-update">Обновить</span><svg><use href="#i-refresh"/></svg></button>
+                <button class="btn-secondary" id="btn-cookies" data-i18n="btn-import-session">Импортировать</button>
+                <button class="btn-secondary" id="btn-remove-session" data-i18n="btn-remove-session" hidden>Удалить сессию</button>
               </div>
             </div>
-            <div class="set-note" data-i18n="yandex-note">Яндекс Браузер не поддерживается</div>
             <div class="set-note" id="cookies-feedback" role="status" aria-live="polite"></div>
           </div>
 

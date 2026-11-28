@@ -68,7 +68,8 @@ function normalizeOptions(value = {}, defaults = {}) {
 function availableFormats(formats, quality) {
   if (!Array.isArray(formats)) return []
   const usable = formats.filter(f => f && !f.has_drm && f.ext !== 'mhtml')
-  const withinCap = f => !qualities.includes(quality) || (f.height > 0 && f.height <= Number(quality))
+  const withinCap = f => !qualities.includes(quality) ||
+    [f.height, f.width].some(size => size > 0 && size <= Number(quality))
   const hasAudio = f => !!f.acodec && f.acodec !== 'none'
   const silentSource = !usable.some(hasAudio)
   const separateAudio = usable.filter(f => f.vcodec === 'none' && hasAudio(f))
@@ -82,13 +83,19 @@ function availableFormats(formats, quality) {
 
 function buildFormatArg(settings) {
   const { quality, format } = normalizeOptions(settings)
-  const height = quality === 'best' ? '' : `[height<=${quality}]`
   const codec = codecs[format] ? `[vcodec~='(?i)${codecs[format].source}']` : ''
-  const filter = codec + height
+  // A low portrait rendition can also fit the height cap. Compare portrait widths together.
+  const byHeight = `${codec}[height>0][height<=${quality}]`
+  const byWidth = `${codec}[width>0][width<=${quality}]`
+  const filters = quality === 'best' ? [codec] : [byHeight+'[aspect_ratio>=?1]', byWidth, byHeight]
   // yt-dlp's "b" also matches video-only when the entire source is silent.
   const audio = format === 'webm' ? `[acodec~='(?i)${webmAudio.source}']` : ''
-  const silentWebm = format === 'webm' ? `/b${filter}[acodec=none]` : ''
-  const selector = `bv${filter}+ba${audio}/b${filter}${audio}${silentWebm}`
+  const branches = [
+    ...filters.map(filter => `bv${filter}+ba${audio}`),
+    ...filters.map(filter => `b${filter}${audio}`)
+  ]
+  if (format === 'webm') branches.push(...filters.map(filter => `b${filter}[acodec=none]`))
+  const selector = branches.join('/')
   if (!codec) return ['-f', selector]
   const ext = format === 'webm' ? 'webm' : 'mp4'
   return ['-f', selector, '--merge-output-format', ext, '--remux-video', ext]
@@ -97,7 +104,7 @@ function buildFormatArg(settings) {
 function buildArgs(url, withCookies, settings, ctx) {
   const options = normalizeOptions(settings)
   const args = [
-    '--ignore-config', '--no-playlist', '--playlist-items', '1',
+    '--ignore-config', '--no-overwrites', '--no-playlist', '--playlist-items', '1',
     '--ffmpeg-location', ctx.ffmpeg, '--newline', '--encoding', 'utf-8', '-P', ctx.downloadPath
   ]
   if (withCookies && (isYouTubeUrl(url) || isInstagramUrl(url) || isVimeoUrl(url))) {
@@ -118,7 +125,7 @@ function buildArgs(url, withCookies, settings, ctx) {
 }
 
 module.exports = {
-  isYouTubeUrl, isInstagramUrl, isSupportedUrl, isVimeoLoginError,
+  isYouTubeUrl, isInstagramUrl, isVimeoUrl, isSupportedUrl, isVimeoLoginError,
   normalizeOptions, availableFormats, buildFormatArg, buildArgs,
   buildYouTubeFormatArg: buildFormatArg, buildUniversalFormatArg: buildFormatArg
 }

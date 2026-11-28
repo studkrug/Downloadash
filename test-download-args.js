@@ -68,6 +68,10 @@ ok('audio and storyboard thumbnails do not imply a video codec', availableFormat
 const silentAvc = { vcodec:'avc1', acodec:'none', height:720 }
 const silentVp9 = { vcodec:'vp9', acodec:'none', height:720 }
 const audibleVp9 = { ...silentVp9, acodec:'opus' }
+for (const [width,height,allowed] of [[480,854,true],[854,480,true],[480,480,true],[720,1280,false],[1280,720,false]]) {
+  ok('codec availability for '+width+'x'+height+' at 480p',
+    availableFormats([{...silentAvc,width,height}],'480').includes('h264') === allowed)
+}
 ok('a silent H.264 alternative is hidden when only another combined stream has sound',
   availableFormats([silentAvc,audibleVp9],'720').join() === 'webm')
 ok('a source without any audio can still offer either video codec',
@@ -83,7 +87,9 @@ for (const format of ['h264','h265','webm','auto']) {
   const args = buildArgs('https://vimeo.com/123', false, {format, quality:'720', subtitles:true}, ctx)
   const selector = args[args.indexOf('-f') + 1]
   ok(format + ' uses downloader defaults for pacing', !args.some(arg => ['--sleep-requests','--sleep-interval','--max-sleep-interval','--limit-rate'].includes(arg)))
-  ok(format + ' never exceeds the resolution limit', selector.split('/').every(branch => branch.includes('[height<=720]')))
+  ok(format + ' caps either dimension on every video branch',
+    selector.includes('[height<=720]') && selector.includes('[width<=720]') &&
+    selector.split('/').every(branch => /\[(?:height|width)<=720\]/.test(branch)))
   ok(format + ' requests subtitles for video', args.includes('--write-subs') && args.includes('--convert-subs'))
 }
 for (const audioFormat of ['mp3','m4a','wav']) {
@@ -110,11 +116,11 @@ if (process.argv.includes('--media')) {
     ext:path.extname(file).slice(1),vcodec,acodec,width:64,height:64
   })
   const subtitle = [{ext:'vtt',data:'WEBVTT\n\n00:00:00.000 --> 00:00:00.250\nTest caption\n'}]
-  function sample(id,formats,format,subtitles=false) {
+  function sample(id,formats,format,subtitles=false,quality='best') {
     const url='https://vimeo.com/'+id
     const info={id,title:id,extractor:'vimeo',extractor_key:'Vimeo',webpage_url:url,formats,
       subtitles:subtitles?{'en-US':subtitle,'ru-RU':subtitle}:{}}
-    const args=buildArgs(url,false,{format,subtitles},{ffmpeg,downloadPath:dir})
+    const args=buildArgs(url,false,{format,subtitles,quality},{ffmpeg,downloadPath:dir})
     // Only the extractor input is replaced. The streams and postprocessing are real.
     return spawnSync(ytdlp,['--enable-file-urls','--no-cache-dir','--load-info-json','-',...args.slice(0,-2)],
       {...cwd,input:JSON.stringify(info)})
@@ -127,6 +133,24 @@ if (process.argv.includes('--media')) {
     const avc=track('avc.mp4','avc1','none')
     const vp9=track('vp9.webm','vp9','none')
     const sound=track('sound.webm','vp9','opus')
+    ff(['-f','lavfi','-i','color=blue:size=144x256:rate=4','-t','0.5','-c:v','libx264','-an','small.mp4'])
+    const smallPortrait={...track('small.mp4','avc1','none'),width:144,height:256}
+    for (const [width,height] of [[480,854],[854,480],[720,1280]]) {
+      const name='shape-'+width+'-'+height+'.mp4'
+      ff(['-f','lavfi','-i','color=blue:size='+width+'x'+height+':rate=4','-t','0.5','-c:v','libx264','-an',name])
+      const stream={...track(name,'avc1','none'),width,height}
+      for (const format of ['auto','h264']) {
+        const id='shape-'+width+'-'+height
+        const result=sample(id,width===480?[smallPortrait,stream]:[stream],format,false,'480')
+        assert.equal(result.status,Math.min(width,height)<=480?0:1,result.stderr)
+        if (result.status) assert.match(result.stderr,/format is not available/i)
+        else {
+          const file=id+' ['+id+'] ['+format+'-480].mp4'
+          const frameInfo=ff(['-i',file,'-map','0:v:0','-frames:v','1','-f','framemd5','-'])
+          assert.ok(frameInfo.includes(width+'x'+height),'Unexpected saved dimensions: '+frameInfo)
+        }
+      }
+    }
     const unavailable=sample('1',[avc,sound],'h264')
     assert.equal(unavailable.status,1,unavailable.stderr)
     assert.match(unavailable.stderr,/format is not available/i)

@@ -13,7 +13,8 @@ const RESOURCES = process.resourcesPath || __dirname
 const YTDLP   = path.join(IS_DEV ? __dirname : RESOURCES, 'bin', 'yt-dlp.exe')
 const FFMPEG  = path.join(IS_DEV ? __dirname : RESOURCES, 'bin', 'ffmpeg.exe')
 const DENO    = path.join(IS_DEV ? __dirname : RESOURCES, 'bin', 'deno.exe')
-const COOKIES = path.join(app.getPath('userData'), 'youtube-cookies.txt')
+const sessions = require('./sessions.cjs').openSessions(app.getPath('userData'), require('electron').safeStorage)
+let sessionWarning = false
 const DEFAULT_DOWNLOADS = path.join(os.homedir(), 'Downloads')
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json')
 let historyStore
@@ -41,6 +42,9 @@ function saveSettings(s) {
 
 let settings = loadSettings()
 let mainWindow = null
+let exitPromptOpen = false
+let exitAfterQueue = null
+let updateStatus = 'idle'
 
 // ─── Окно ─────────────────────────────────────────────────────────────────────
 
@@ -65,8 +69,45 @@ function createWindow() {
   })
   mainWindow.webContents.setWindowOpenHandler(() => ({ action:'deny' }))
   mainWindow.webContents.on('will-navigate', event => event.preventDefault())
+  mainWindow.webContents.on('did-finish-load', () => publishUpdateStatus(updateStatus))
+  mainWindow.on('close', event => {
+    if (!isDownloading) return
+    event.preventDefault()
+    confirmQueueExit(() => mainWindow.close())
+  })
+  mainWindow.on('closed', () => { mainWindow = null })
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   mainWindow.setMenu(null)
+}
+
+async function confirmQueueExit(exit) {
+  if (exitPromptOpen || exitAfterQueue) return
+  if (!isDownloading) return exit()
+  exitPromptOpen = true
+  try {
+    const english = settings.lang === 'en'
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'warning', title: 'Downloadash',
+      message: english ? 'Stop downloading and exit?' : 'Остановить загрузку и выйти?',
+      detail: english ? 'The current download will stop. Remaining items will be removed from the queue.'
+        : 'Текущая загрузка остановится. Оставшиеся ссылки будут удалены из очереди.',
+      buttons: english ? ['Continue downloading', 'Stop and exit'] : ['Продолжить загрузку', 'Остановить и выйти'],
+      defaultId: 0, cancelId: 0, noLink: true
+    })
+    if (response !== 1) return
+    if (!isDownloading) return exit()
+    exitAfterQueue = exit
+    const item = activeDownload
+    const proc = item?.proc
+    if (proc?.pid && !await stopDownload(item) && activeDownload === item && item.proc === proc) {
+      exitAfterQueue = null
+      await dialog.showMessageBox(mainWindow, { type:'error', title:'Downloadash',
+        message: english ? 'Could not stop the download. Try closing the window again.'
+          : 'Не удалось остановить загрузку. Попробуйте закрыть окно ещё раз.' })
+    }
+  } finally {
+    exitPromptOpen = false
+  }
 }
 
 // ─── Свои кнопки окна (frame:false) ─────────────────────────────────────────────
@@ -80,7 +121,8 @@ ipcMain.on('window-close', () => { if (mainWindow) mainWindow.close() })
 
 // ─── Запуск ───────────────────────────────────────────────────────────────────
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  try { await sessions.initialize() } catch { sessionWarning = true }
   try {
     const upd = spawn(YTDLP, ['--ignore-config', '-U'], { detached: true, windowsHide: true, stdio: 'ignore' })
     upd.once('error', () => {})
@@ -90,19 +132,35 @@ app.whenReady().then(() => {
   createWindow()
 
   if (!IS_DEV && fs.existsSync(path.join(RESOURCES, 'app-update.yml'))) {
-    autoUpdater.checkForUpdatesAndNotify().catch(err => console.warn('Update check failed:', err.message))
-    autoUpdater.on('update-available', () => {
-      mainWindow && mainWindow.webContents.send('update-available')
-    })
-    autoUpdater.on('update-downloaded', () => {
-      mainWindow && mainWindow.webContents.send('update-downloaded')
-    })
+    autoUpdater.on('update-available', () => publishUpdateStatus('downloading'))
+    autoUpdater.on('update-not-available', () => publishUpdateStatus('idle'))
+    autoUpdater.on('update-downloaded', () => publishUpdateStatus('ready'))
+    autoUpdater.on('error', () => publishUpdateStatus('failed'))
+    checkUpdate()
   }
 })
 
+function publishUpdateStatus(status) {
+  updateStatus = status
+  mainWindow?.webContents.send('update-status', status)
+}
+
+async function checkUpdate() {
+  publishUpdateStatus('checking')
+  try {
+    const result = await autoUpdater.checkForUpdates()
+    await result?.downloadPromise
+  } catch (error) {
+    publishUpdateStatus('failed')
+    console.warn('Update failed:', error.message)
+  }
+}
+
+ipcMain.on('retry-update', () => {
+  if (updateStatus === 'failed') checkUpdate()
+})
 ipcMain.on('install-update', () => {
-  mainWindow._isUpdating = true
-  autoUpdater.quitAndInstall()
+  if (updateStatus === 'ready') confirmQueueExit(() => autoUpdater.quitAndInstall())
 })
 
 // ─── Папка загрузки ───────────────────────────────────────────────────────────
@@ -157,13 +215,6 @@ ipcMain.on('set-onboarding-done', () => {
 
 // ─── Браузер ──────────────────────────────────────────────────────────────────
 
-ipcMain.handle('get-browser', () => settings.browser || 'auto')
-
-ipcMain.on('set-browser', (event, browser) => {
-  settings.browser = browser
-  saveSettings(settings)
-})
-
 ipcMain.handle('get-quality', () => normalizeOptions(settings))
 
 ipcMain.on('set-quality', (event, data) => {
@@ -177,98 +228,32 @@ ipcMain.on('open-error-log', () => {
   else shell.openPath(app.getPath('userData'))
 })
 
-const BROWSER_PATHS = [
-  { name: 'opera', paths: [
-    path.join('C:\\Users', os.userInfo().username, 'AppData\\Local\\Programs\\Opera\\opera.exe'),
-    'C:\\Program Files\\Opera\\opera.exe'
-  ]},
-  { name: 'chrome', paths: [
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
-  ]},
-  { name: 'firefox', paths: [
-    'C:\\Program Files\\Mozilla Firefox\\firefox.exe',
-    'C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe'
-  ]},
-  { name: 'edge', paths: [
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ]}
-]
-
-function detectBrowser() {
-  if (settings.browser && settings.browser !== 'auto') return settings.browser
-  for (const b of BROWSER_PATHS) {
-    for (const p of b.paths) {
-      if (fs.existsSync(p)) return b.name
-    }
-  }
-  return null
-}
-
-// ─── Куки ─────────────────────────────────────────────────────────────────────
-
 let refreshingCookies = false
-ipcMain.on('update-cookies', (event) => {
-  if (refreshingCookies) return
-  if (isDownloading) {
-    event.reply('cookies-result', { success: false, message: 'busy' })
-    return
+ipcMain.handle('get-sessions', () => ({sites:sessions.list(), warning:sessionWarning}))
+ipcMain.on('update-cookies', async (event, site, action = 'import') => {
+  const reply = (success, message) => {
+    if (!event.sender.isDestroyed()) event.reply('cookies-result', {success, message, sites:sessions.list()})
   }
-  const browser = detectBrowser()
-  if (!browser) {
-    event.reply('cookies-result', { success: false, message: 'no_browser' })
-    return
-  }
-
+  if (refreshingCookies || isDownloading) { reply(false, 'busy'); return }
+  if (!['youtube','vimeo','instagram'].includes(site) || !['import','remove'].includes(action)) return
   refreshingCookies = true
-  event.reply('cookies-result', { success: null, message: 'found:' + browser })
-
-  const pendingFile = COOKIES + '.' + require('node:crypto').randomUUID() + '.tmp'
-  const proc = spawn(YTDLP, [
-    '--cookies-from-browser', browser,
-    '--cookies', pendingFile,
-    '--extractor-args', 'youtube:player_client=tv,web',
-    '--skip-download',
-    'https://www.youtube.com/shorts/7DUMqVHlcec'
-  ])
-
-  // Node emits 'close' even when it could not start the executable.
-  proc.once('error', () => {})
-  proc.once('close', () => {
-    let ok = false
-    try {
-      // yt-dlp can leave a header-only file if the browser session was unavailable.
-      const entries = fs.readFileSync(pendingFile, 'utf8')
-      if (/^(?:#HttpOnly_)?[^\s#]+\t(?:TRUE|FALSE)\t[^\t\r\n]+\t(?:TRUE|FALSE)\t\d+\t[^\t\r\n]+\t/m.test(entries)) {
-        fs.renameSync(pendingFile, COOKIES)
-        ok = true
-      }
-    } catch (e) {
-      // Keep the previous working session on read or write failure.
-    } finally {
-      try { fs.rmSync(pendingFile, { force: true }) } catch (e) {}
-      refreshingCookies = false
+  try {
+    if (action === 'remove') {
+      sessions.clear(site)
+      reply(true, 'removed')
+      return
     }
-    if (ok) {
-      try {
-        const rm = spawn(YTDLP, ['--rm-cache-dir'], { detached: true, stdio: 'ignore' })
-        rm.once('error', () => {})
-        rm.unref()
-      } catch (e) {}
-      for (const logName of ['error.log', 'last-download.log']) {
-        try {
-          const lp = path.join(app.getPath('userData'), logName)
-          if (fs.existsSync(lp)) fs.unlinkSync(lp)
-        } catch (e) {}
-      }
-
-    }
-    event.reply('cookies-result', {
-      success: ok,
-      message: ok ? 'ok:' + browser : 'fail:' + browser
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: settings.lang === 'en' ? 'Import a session for '+site : 'Импорт сессии для '+site,
+      properties:['openFile'], filters:[{name:'cookies.txt (Netscape)',extensions:['txt']}]
     })
-  })
+    if (result.canceled || !result.filePaths.length) { reply(null, 'cancelled'); return }
+    await sessions.importFile(site,result.filePaths[0])
+    sessionWarning = false
+    reply(true,'saved')
+  } catch (error) {
+    reply(false,error.message === 'no-matching-session' ? 'no-match' : 'failed')
+  } finally { refreshingCookies = false }
 })
 
 // ─── Скачивание (очередь) ─────────────────────────────────────────────────────
@@ -360,7 +345,7 @@ function probeLink(url) {
   const args = [
     '--ignore-config', '--simulate', '--no-playlist', '--playlist-items', '1', '--no-cache-dir',
     '--socket-timeout', '6', '--retries', '0', '--extractor-retries', '0', '--encoding', 'utf-8',
-    '--print', '%(.{title,thumbnail})j', '--print', '%(formats.:.{vcodec,acodec,ext,height,has_drm})j', '--', url
+    '--print', '%(.{title,thumbnail})j', '--print', '%(formats.:.{vcodec,acodec,ext,width,height,has_drm})j', '--', url
   ]
   return new Promise(resolve => {
     const proc = spawn(YTDLP, args, { windowsHide: true, stdio: ['ignore','pipe','ignore'] })
@@ -480,9 +465,29 @@ async function getMediaFile(directory, filename) {
     if (!relative || relative === '..' || relative.startsWith('..' + path.sep) ||
         path.isAbsolute(relative) || relative.includes(':') || !mediaExtension.test(file)) return null
     const stat = await fs.promises.stat(file)
-    return stat.isFile() && stat.size > 0 ? { root, file, bytes: stat.size } : null
+    return stat.isFile() ? { root, file, bytes: stat.size, modified: stat.mtimeMs, changed: stat.ctimeMs } : null
   } catch {
     return null
+  }
+}
+
+async function checkDownloadedMedia(item, media, audioOnly, fresh) {
+  const args = ['-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', '-abort_on', 'empty_output_stream',
+    '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,avi,flv,live_flv,ogg,mpegts,mpeg,mpegvideo,asf,mp3,aac,flac,wav,aiff,caf',
+    '-i', media.file, '-map', audioOnly ? '0:a:0' : '0:V:0']
+  // Decode one frame after a fresh transfer and the entire stream when reusing an existing file.
+  if (fresh) args.push(audioOnly ? '-frames:a' : '-frames:v', '1')
+  else if (!audioOnly) args.push('-map', '0:a:0?')
+  args.push('-f', 'null', '-')
+  const proc = spawn(FFMPEG, args, { windowsHide: true, stdio: 'ignore' })
+  item.proc = proc
+  try {
+    return await new Promise((resolve, reject) => {
+      proc.once('error', reject)
+      proc.once('close', code => resolve(code === 0))
+    })
+  } finally {
+    item.proc = null
   }
 }
 
@@ -490,7 +495,8 @@ async function completedFile(owner, itemId) {
   const stored = completedByOwner.get(owner)?.get(itemId)
   if (!stored) return null
   const media = await getMediaFile(stored.root, stored.file)
-  if (!media || media.file !== stored.file || media.root !== stored.root) return null
+  if (!media || media.file !== stored.file || media.root !== stored.root ||
+      media.bytes !== stored.bytes || media.modified !== stored.modified || media.changed !== stored.changed) return null
   return media.file
 }
 
@@ -567,23 +573,27 @@ function readLines(stream, onLine) {
   }
 }
 
-function hasCookies() {
-  return fs.existsSync(COOKIES) && fs.statSync(COOKIES).size > 0
-}
-
-// Контекст с путями для построения аргументов yt-dlp (см. download-args.js)
-function dlpCtx(downloadPath) {
-  return { ffmpeg: FFMPEG, cookiesPath: COOKIES, downloadPath }
-}
-
 async function downloadOne(event, item, url, options) {
+  let jar
+  try { jar = await sessions.forUrl(url) }
+  catch { sessionWarning = true }
+  try {
+    if (exitAfterQueue || item.cancelBeforeStart) return 'cancelled'
+    return await downloadWithSession(event,item,url,options,jar)
+  }
+  finally {
+    try { sessions.finish(jar) } catch { sessionWarning = true }
+  }
+}
+
+async function downloadWithSession(event, item, url, options, jar) {
   const { downloadPath } = options
   if (!fs.existsSync(downloadPath)) fs.mkdirSync(downloadPath, { recursive: true })
   const env = { ...process.env }
   if (fs.existsSync(DENO)) env.DENO_EXECUTABLE = DENO
 
   const progress = text => event.reply('queue-progress', { index: item.index, text })
-  let withCookies = hasCookies()
+  let withCookies = !!jar
   let format = options.format
   if (!withCookies) progress('[info] No cookies — trying without auth...\n')
 
@@ -593,13 +603,15 @@ async function downloadOne(event, item, url, options) {
       '--print', 'before_dl:' + titlePrefix + '%(title)j',
       '--print', 'before_dl:' + streamsPrefix + '%(requested_formats.:.{format_id,filesize,filesize_approx}|[])j',
       '--progress-template', 'download:' + progressPrefix + '[%(info.format_id)j,%(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,_percent_str})j]',
-      '--print', 'after_move:' + filePrefix + '%(.{title,filepath})j',
-      ...buildArgs(url, withCookies, { ...options, format }, dlpCtx(downloadPath))
+      '--print', 'after_move:' + filePrefix + '%(.{title,filepath,__real_download})j',
+      ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath})
     ]
     const proc = spawn(YTDLP, args, { env, windowsHide: true })
     item.proc = proc
     let output = ''
     let finalPath = ''
+    let reusedPath = ''
+    let fresh = false
     let streams = new Map()
     let planReady = false
     function logLine(line) {
@@ -618,6 +630,8 @@ async function downloadOne(event, item, url, options) {
         } catch { /* A malformed progress update does not affect the media file. */ }
         return
       }
+      const reused = /^\[download\] (.+) has already been downloaded$/.exec(line)
+      if (reused) reusedPath = reused[1]
       output = (output + line + '\n').slice(-65536)
       progress(line + '\n')
     }
@@ -636,6 +650,7 @@ async function downloadOne(event, item, url, options) {
           const metadata = JSON.parse(line.slice(filePrefix.length))
           updateTitle(metadata.title)
           finalPath = metadata.filepath
+          fresh = metadata.__real_download === true
         } else {
           logLine(line)
         }
@@ -657,9 +672,23 @@ async function downloadOne(event, item, url, options) {
       if (stopped || code !== 0) return 'cancelled'
     }
     if (code === 0) {
-      item.media = await getMediaFile(downloadPath, finalPath)
-      if (item.media) return 'done'
-      progress('[error] The downloader did not produce a nonempty media file in the destination folder.\n')
+      const media = await getMediaFile(downloadPath, finalPath)
+      if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
+      if (media) {
+        const readable = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, fresh)
+        if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
+        if (readable) {
+          item.media = media
+          return 'done'
+        }
+        item.unreadableFile = media.file
+      }
+      progress('[error] No readable media file was produced in the destination folder.\n')
+      return 'error'
+    }
+    if (reusedPath && /ERROR: Postprocessing:/i.test(output)) {
+      const media = await getMediaFile(downloadPath, reusedPath)
+      if (media) item.unreadableFile = media.file
       return 'error'
     }
     if (isVimeoLoginError(url, output)) return 'vimeo-login-required'
@@ -727,6 +756,7 @@ ipcMain.on('download-queue', async (event, urls) => {
     event.reply('queue-started')
     let audioDone = 0
     for (const [index, row] of items.entries()) {
+      if (exitAfterQueue) break
       const itemId = ++nextItemId
       const item = { itemId, index, owner: event.sender, proc: null, stopRequest: null }
       activeDownload = item
@@ -754,6 +784,7 @@ ipcMain.on('download-queue', async (event, urls) => {
       }
       event.reply('queue-item-done', {
         index, result, itemId, historySaved, title: item.title || '', bytes: item.media?.bytes ?? null, canOpen: !!item.media,
+        ...(item.unreadableFile && { unreadableFile: item.unreadableFile }),
         extension: item.media ? path.extname(item.media.file).slice(1).toLowerCase() : ''
       })
     }
@@ -762,21 +793,31 @@ ipcMain.on('download-queue', async (event, urls) => {
   } finally {
     activeDownload = null
     isDownloading = false
+    const exit = exitAfterQueue
+    exitAfterQueue = null
+    if (exit) exit()
   }
 })
 
 // taskkill /T also stops the FFmpeg process that belongs to this yt-dlp attempt.
-ipcMain.on('cancel-download', async (event, itemId) => {
-  const item = activeDownload
-  if (!item || item.itemId !== itemId || item.owner !== event.sender || !item.proc?.pid || item.stopRequest) return
+async function stopDownload(item) {
+  if (item.stopRequest) return item.stopRequest
   const proc = item.proc
   item.stopRequest = new Promise((resolve, reject) => {
     const killer = spawn('taskkill.exe', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
     killer.once('error', reject)
     killer.once('close', code => resolve(code === 0))
   }).catch(() => false)
-  if (!await item.stopRequest) {
-    item.stopRequest = null
-    if (activeDownload === item && item.proc === proc) event.reply('queue-cancel-failed', { itemId })
-  }
+  const stopped = await item.stopRequest
+  if (!stopped) item.stopRequest = null
+  return stopped
+}
+
+ipcMain.on('cancel-download', async (event, itemId) => {
+  const item = activeDownload
+  if (!item || item.itemId !== itemId || item.owner !== event.sender || item.stopRequest) return
+  if (!item.proc?.pid) { item.cancelBeforeStart = true; return }
+  const proc = item.proc
+  if (!await stopDownload(item) && activeDownload === item && item.proc === proc)
+    event.reply('queue-cancel-failed', { itemId })
 })

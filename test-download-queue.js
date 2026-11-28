@@ -47,14 +47,40 @@ function harness(options = {}) {
   const settings = { downloadPath: 'D:/fake-downloads', format: 'webm', ...options.settings }
   const drags = []
   const event = { sender: { isDestroyed: () => false, send: (name, value) => messages.push([name, value]), startDrag: item => drags.push(item) }, reply: (name, data) => messages.push([name, data]) }
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), event.sender, { setWindowOpenHandler() {} }),
+    closed: false, setMenu() {}, loadFile() {},
+    close() {
+      let prevented = false
+      this.emit('close', { preventDefault() { prevented = true } })
+      if (!prevented) this.closed = true
+    }
+  })
+  const prompts = []
+  const updater = Object.assign(new EventEmitter(), {
+    attempts: 0,
+    async checkForUpdates() { this.attempts++; return options.check?.(this) },
+    async checkForUpdatesAndNotify() { return this.checkForUpdates() }
+  })
   const electron = {
-    app: { isPackaged: false, getPath: () => 'D:/fake-profile', whenReady: () => new Promise(() => {}) },
+    app: { isPackaged: !!options.updates, getPath: () => 'D:/fake-profile', getAppPath: () => __dirname,
+      whenReady: () => options.window ? Promise.resolve() : new Promise(() => {}) },
+    screen: { getCursorScreenPoint() {}, getDisplayNearestPoint: () => ({ workAreaSize: { width:1280, height:720 } }) },
+    BrowserWindow: class { constructor() { return win } },
+    dialog: { showMessageBox: (_win, config) => new Promise(resolve => prompts.push({ config, answer: response => resolve({ response }) })) },
     nativeImage: { createFromPath: () => ({ resize: () => 'drag-icon' }) },
     shell: { showItemInFolder: file => { opened.push(file) } },
     ipcMain: { on: (name, fn) => { handlers[name] = fn }, handle: (name, fn) => { handlers[name] = fn } }
   }
   function spawn(file, args) {
+    if (args.includes('-U')) return Object.assign(new EventEmitter(), { unref() {} })
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), args })
+    if (path.basename(file).toLowerCase() === 'ffmpeg.exe') {
+      if (options.verifyOnDisk) return require('node:child_process').spawn(file,args,{windowsHide:true,stdio:'ignore'})
+      const input = args[args.indexOf('-i') + 1]
+      Promise.resolve().then(() => child.emit('close', files.get(input)?.damaged ? 1 : 0))
+      return child
+    }
     if (path.basename(file).toLowerCase().startsWith('taskkill')) {
       kills.push({ args, child })
     } else {
@@ -66,10 +92,11 @@ function harness(options = {}) {
   }
   let diskChecks = 0
   const replacements = {
-    electron, 'electron-updater': {},
+    electron, 'electron-updater': { autoUpdater: updater },
+    './sessions.cjs': {openSessions:()=>({forUrl:()=>options.cookies?'D:/fixture/session.txt':null,finish:()=>{}})},
     './history.cjs': { openHistory: () => (options.openHistory || require('./history.cjs').openHistory)(':memory:') },
     fs: {
-      existsSync: file => file.endsWith('settings.json') || file === settings.downloadPath ||
+      existsSync: file => file.endsWith('settings.json') || file === settings.downloadPath || (options.updates && file.endsWith('app-update.yml')) ||
         (options.cookies && file.endsWith('cookies.txt')),
       readFileSync: () => JSON.stringify(settings), statSync: () => ({ size: 64 }),
       promises: {
@@ -108,8 +135,71 @@ function harness(options = {}) {
   }
   const drag = (id, owner = event) => handlers['drag-download'](owner, id)
   return { start, cancel, open, drag, drags, getTitle, getInfo, finish, data, downloads, kills, files, opened,
+    win, prompts, updater, send: channel => handlers[channel]?.(event),
     history: before=>handlers['get-history'](event,before), clearHistory:()=>handlers['clear-history'](event) }
 }
+
+test('closing a running queue keeps both downloads by default, including repeated close requests', async () => {
+  const q = harness({ window: true })
+  const run = q.start([youtube, vimeo])
+  await tick()
+  q.send('window-close')
+  q.win.close()
+  assert.equal(q.win.closed, false)
+  assert.equal(q.prompts.length, 1)
+  const { config, answer } = q.prompts[0]
+  assert.match(config.buttons[config.defaultId], /Продолжить/)
+  assert.equal(config.cancelId, config.defaultId)
+  answer(config.defaultId)
+  await tick()
+  assert.equal(q.kills.length, 0)
+  q.finish(0)
+  await tick()
+  q.finish(1)
+  await run
+  assert.equal(q.history().totals.ok, 2)
+  q.win.close()
+  assert.equal(q.win.closed, true)
+  assert.equal(q.prompts.length, 1)
+})
+
+test('explicit exit waits for its child tree to stop and never starts the next item', async () => {
+  const q = harness({ window: true, settings: { lang:'en' } })
+  const run = q.start([youtube, vimeo])
+  await tick()
+  q.win.close()
+  assert.equal(q.win.closed, false)
+  assert.match(q.prompts[0].config.buttons[0], /Continue/)
+  q.prompts[0].answer(1)
+  await tick()
+  assert.equal(q.kills.length, 1)
+  assert.deepEqual(Array.from(q.kills[0].args), ['/PID', String(q.downloads[0].pid), '/T', '/F'])
+  q.kills[0].child.emit('close', 0)
+  await tick()
+  assert.equal(q.win.closed, false)
+  q.downloads[0].emit('close', 1)
+  await run
+  await tick()
+  assert.equal(q.win.closed, true)
+  assert.equal(q.downloads.length, 1)
+  assert.equal(q.history().totals.count, 0)
+})
+
+test('a download failure can be retried and the latest update status is replayed to the window', async () => {
+  const q = harness({ window: true, updates:true, check(updater) {
+    updater.emit('update-available')
+    if (updater.attempts === 1) updater.emit('error', new Error('503'))
+    else updater.emit('update-downloaded')
+  } })
+  await tick()
+  assert.equal(q.data('update-status').at(-1), 'failed')
+  q.win.webContents.emit('did-finish-load')
+  assert.equal(q.data('update-status').at(-1), 'failed')
+  q.send('retry-update')
+  await tick()
+  assert.equal(q.updater.attempts, 2)
+  assert.deepEqual(q.data('update-status').slice(-2), ['downloading','ready'])
+})
 
 test('download history is independent of queue and media files', async () => {
   const q=harness()
@@ -346,6 +436,54 @@ test('a failed download, an external path and an executable never yield an Open 
     assert.equal(item.result, 'error')
     assert.equal(item.canOpen, false)
     assert.equal(await q.open(item.itemId), false)
+  }
+})
+
+test('a cached file rejected by FFmpeg stays on disk and cannot be opened as a completed item', async () => {
+  const q = harness()
+  const filepath = path.resolve('D:/fake-downloads/old.mp4')
+  q.files.set(filepath, { bytes: 32, damaged: true })
+  const run = q.start([youtube])
+  await tick()
+  q.downloads[0].stdout.emit('data', 'DOWNLOADASH_FILE ' + JSON.stringify({filepath, __real_download:false}) + '\n')
+  q.downloads[0].emit('close', 0)
+  await run
+  const [item] = q.data('queue-item-done')
+  assert.equal(item.result, 'error')
+  assert.equal(item.canOpen, false)
+  assert.equal(item.unreadableFile, filepath)
+  assert.equal(await q.open(item.itemId), false)
+  assert.deepEqual(q.files.get(filepath), { bytes: 32, damaged: true })
+})
+
+test('reused MP4 with a readable first frame and missing tail is rejected by the bundled FFmpeg',
+  {skip: !fs.existsSync(path.join(__dirname,'bin','ffmpeg.exe'))}, async () => {
+  const ffmpeg = path.join(__dirname,'bin','ffmpeg.exe')
+  const temp = fs.realpathSync(require('node:os').tmpdir())
+  const directory = fs.mkdtempSync(path.join(temp,'downloadash-tail-'))
+  const filepath = path.join(directory,'partial.mp4')
+  try {
+    const ff = args => require('node:child_process').execFileSync(ffmpeg,['-nostdin','-v','error',...args],{windowsHide:true})
+    ff(['-f','lavfi','-i','testsrc2=size=128x72:rate=10','-t','3','-c:v','libx264','-g','3','-movflags','+faststart',filepath])
+    const original = fs.readFileSync(filepath)
+    const partial = original.subarray(0,Math.floor(original.length*0.75))
+    fs.writeFileSync(filepath,partial)
+    ff(['-i',filepath,'-map','0:v:0','-frames:v','1','-f','null','-'])
+    const q = harness({settings:{downloadPath:directory},verifyOnDisk:true})
+    q.files.set(filepath,{bytes:partial.length})
+    const run = q.start([youtube])
+    await tick()
+    q.downloads[0].stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath,__real_download:false})+'\n')
+    q.downloads[0].emit('close',0)
+    await run
+    const [result] = q.data('queue-item-done')
+    assert.equal(result.result,'error')
+    assert.equal(result.unreadableFile,filepath)
+    assert.deepEqual(fs.readFileSync(filepath),partial)
+  } finally {
+    assert.equal(path.dirname(fs.realpathSync(directory)),temp)
+    fs.rmSync(filepath,{force:true})
+    fs.rmdirSync(directory)
   }
 })
 

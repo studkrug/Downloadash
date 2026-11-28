@@ -14,6 +14,7 @@ const T = {
     "reveal-file": "Показать в папке",
     "remove": "Убрать из очереди",
     "open-failed": "Не удалось показать файл в Проводнике. Проверьте папку загрузки.",
+    "unreadable-file": "Не удалось прочитать медиафайл. Чтобы скачать его заново, выберите другую папку загрузки и нажмите «Повторить».",
     "download-all": "Скачать всё",
     "empty-title": "Очередь пуста",
     "duplicates": "Уже в очереди",
@@ -33,7 +34,7 @@ const T = {
     "dark": "Тёмная тема",
     "light": "Светлая тема",
 
-    'load-type':'Тип загрузки','video-format':'Формат видео','auto-format':'Авто','uncompressed':'Без сжатия','drag-file':'Перетащить файл','mode-video':'Видео','mode-audio':'Аудио','audio-format':'Формат аудио','vimeo-title':'Vimeo запрашивает вход','dismiss':'Закрыть','vimeo-how':'Войдите в Vimeo в выбранном браузере. Затем в настройках Downloadash нажмите «Обновить» и повторите загрузку ролика.',
+    'load-type':'Тип загрузки','video-format':'Формат видео','auto-format':'Авто','uncompressed':'Без сжатия','drag-file':'Перетащить файл','mode-video':'Видео','mode-audio':'Аудио','audio-format':'Формат аудио','vimeo-title':'Vimeo запрашивает вход','dismiss':'Закрыть','vimeo-how':'Если у вас есть доступ к ролику, выберите Vimeo в настройках и импортируйте свой файл сессии. Затем повторите загрузку.',
     'label-links':'Ссылки','btn-clear':'Очистить','btn-start':'Скачать','btn-row-download':'скачать',
     'row-cancel':'Отменить загрузку','row-cancelling':'Отмена…','row-cancelled':'Отменено','row-retry':'Повторить',
     'row-done':'Скачано','row-error':'Ошибка','row-login':'Требуется вход',
@@ -45,12 +46,11 @@ const T = {
     'label-location':'Расположение','btn-change':'Изменить','btn-open':'Открыть папку',
     'label-params':'Параметры','plabel-quality':'Разрешение','plabel-codec':'Кодек',
     'quality-best':'Максимальное','chk-audio':'Только аудио','chk-subtitles':'Субтитры',
-    'title-settings':'Настройки','label-browser':'Браузер и куки','browser-desc':'Откуда брать авторизацию для сервисов?',
-    'browser-auto':'Авто','btn-update':'Обновить','yandex-note':'Яндекс Браузер не поддерживается',
-    'title-downloads':'Загрузки',
-    'cookies-working':'Обновляем куки…','cookies-saved':'Куки сохранены. Можно повторить загрузку.',
-    'cookies-failed':'Не удалось обновить куки. Проверьте выбранный браузер, закройте его и попробуйте ещё раз.',
-    'cookies-no-browser':'Выберите установленный браузер.','cookies-busy':'Дождитесь окончания текущей загрузки.',
+    'title-settings':'Настройки','label-browser':'Сессия сервиса','browser-desc':'Для роликов, доступных после входа, выберите сервис и свой файл cookies.txt в формате Netscape.',
+    'btn-import-session':'Импортировать','btn-remove-session':'Удалить сессию','title-downloads':'Загрузки',
+    'cookies-working':'Открываем файл…','cookies-saved':'Сессия сохранена для выбранного сервиса.','cookies-empty':'Для этого сервиса сессия не сохранена.',
+    'cookies-no-match':'В файле нет действующих записей выбранного сервиса.','cookies-failed':'Не удалось прочитать файл или защитить сессию средствами Windows.',
+    'cookies-warning':'Не удалось обработать сохранённую сессию. При необходимости импортируйте свой файл заново.','cookies-busy':'Дождитесь окончания текущей загрузки.',
     'label-folder':'Папка загрузок','folder-desc':'Куда загружаются объекты?',
     'label-theme':'Тема приложения','label-lang':'Язык',
     'title-history':'История','m-done':'Готово','m-errors':'Ошибки','m-total':'Всего скачано',
@@ -60,7 +60,8 @@ const T = {
     'about-license':'Лицензия MIT','about-disclaimer':'Дисклеймер','about-thirdparty':'Сторонние компоненты',
     'about-stack':'Использует yt-dlp, FFmpeg, Deno, Electron','about-studio':'Производство «Студия Круг» · 2026',
     'status-busy':'Уже идёт скачивание.','preparing':'Подготовка...','merging':'Объединение...','queue-of':' из ',
-    'update-loading':'⬇ Загружается обновление...','update-ready':'🔄 Обновление готово — нажмите чтобы установить',
+    'update-checking':'Проверяем обновления…','update-downloading':'Загружается обновление…',
+    'update-ready':'Обновление готово. Нажмите, чтобы установить.','update-failed':'Обновление недоступно. Нажмите, чтобы повторить.',
   },
   en: {
     "paste-links": "Paste a link or a list of links",
@@ -74,6 +75,7 @@ const T = {
     "reveal-file": "Show in folder",
     "remove": "Remove from queue",
     "open-failed": "Could not show the file in Explorer. Check the download folder.",
+    "unreadable-file": "The media file could not be read. To download a new copy, choose a different download folder and click Retry.",
     "download-all": "Download all",
     "empty-title": "Queue is empty",
     "duplicates": "Already in queue",
@@ -93,7 +95,7 @@ const T = {
     "dark": "Dark theme",
     "light": "Light theme",
 
-    'load-type':'Download type','video-format':'Video format','auto-format':'Auto','uncompressed':'Uncompressed','drag-file':'Drag file','mode-video':'Video','mode-audio':'Audio','audio-format':'Audio format','vimeo-title':'Vimeo requests sign-in','dismiss':'Dismiss','vimeo-how':'Sign in to Vimeo in your selected browser. In Downloadash Settings, select Refresh, then retry this video.',
+    'load-type':'Download type','video-format':'Video format','auto-format':'Auto','uncompressed':'Uncompressed','drag-file':'Drag file','mode-video':'Video','mode-audio':'Audio','audio-format':'Audio format','vimeo-title':'Vimeo requests sign-in','dismiss':'Dismiss','vimeo-how':'If your account can access this video, select Vimeo in Settings, import your session file and retry.',
     'label-links':'Links','btn-clear':'Clear','btn-start':'Download','btn-row-download':'download',
     'row-cancel':'Cancel download','row-cancelling':'Cancelling…','row-cancelled':'Cancelled','row-retry':'Retry',
     'row-done':'Downloaded','row-error':'Error','row-login':'Sign-in required',
@@ -105,12 +107,11 @@ const T = {
     'label-location':'Location','btn-change':'Change','btn-open':'Open folder',
     'label-params':'Parameters','plabel-quality':'Resolution','plabel-codec':'Codec',
     'quality-best':'Best','chk-audio':'Audio only','chk-subtitles':'Subtitles',
-    'title-settings':'Settings','label-browser':'Browser & cookies','browser-desc':'Where to take authorization from?',
-    'browser-auto':'Auto','btn-update':'Update','yandex-note':'Yandex Browser is not supported',
-    'title-downloads':'Downloads',
-    'cookies-working':'Updating cookies…','cookies-saved':'Cookies saved. You can retry the download.',
-    'cookies-failed':'Could not update cookies. Check the selected browser, close it and try again.',
-    'cookies-no-browser':'Select an installed browser.','cookies-busy':'Wait for the current download to finish.',
+    'title-settings':'Settings','label-browser':'Service session','browser-desc':'For videos that require sign-in, select the service and your own Netscape cookies.txt file.',
+    'btn-import-session':'Import','btn-remove-session':'Remove session','title-downloads':'Downloads',
+    'cookies-working':'Opening file…','cookies-saved':'Session saved for this service.','cookies-empty':'No session saved for this service.',
+    'cookies-no-match':'The file has no valid entries for this service.','cookies-failed':'Could not read the file or protect the session with Windows.',
+    'cookies-warning':'Could not process a saved session. Import your file again if needed.','cookies-busy':'Wait for the current download to finish.',
     'label-folder':'Download folder','folder-desc':'Where are files saved?',
     'label-theme':'App theme','label-lang':'Language',
     'title-history':'History','m-done':'Done','m-errors':'Errors','m-total':'Total downloaded',
@@ -120,7 +121,8 @@ const T = {
     'about-license':'MIT License','about-disclaimer':'Disclaimer','about-thirdparty':'Third-party components',
     'about-stack':'Uses yt-dlp, FFmpeg, Deno, Electron','about-studio':'Made by Studio Krug · 2026',
     'status-busy':'Download already in progress.','preparing':'Preparing...','merging':'Merging...','queue-of':' of ',
-    'update-loading':'⬇ Downloading update...','update-ready':'🔄 Update ready — click to install',
+    'update-checking':'Checking for updates…','update-downloading':'Downloading update…',
+    'update-ready':'Update ready. Click to install.','update-failed':'Update unavailable. Click to retry.',
   }
 }
 let lang = 'ru'
@@ -146,10 +148,12 @@ function applyLang(){
     button.title=t(key)
     button.setAttribute('aria-label',t(key))
   }
-  for(const [id,key] of [['quality-select','plabel-quality'],['format-select','video-format'],['audio-format-select','audio-format'],['browser-select','label-browser']]) {
+  for(const [id,key] of [['quality-select','plabel-quality'],['format-select','video-format'],['audio-format-select','audio-format'],['session-service','label-browser']]) {
     document.getElementById(id).setAttribute('aria-label',t(key))
   }
   updateImportMessage()
+  renderSession()
+  renderUpdateStatus()
   queueItems.forEach(entry=>setRowState(entry,entry.state))
   renderQueueStatus()
   renderTotal()
@@ -203,7 +207,9 @@ const folderDisplay = document.getElementById('folder-display')
 const folderDisplay2 = document.getElementById('folder-display-2')
 const btnCookies = document.getElementById('btn-cookies')
 let refreshingCookiesUI = false
-const browserSelect = document.getElementById('browser-select')
+const sessionService = document.getElementById('session-service')
+const removeSession = document.getElementById('btn-remove-session')
+let savedSessions = [], sessionFeedback = ''
 const queueList = document.getElementById('queue-list')
 const queueCountEl = document.getElementById('queue-count')
 const queueStatus = document.getElementById('queue-status')
@@ -221,7 +227,7 @@ let historyBytes = 0, historyCursor = null, historyRequest = 0, historyWriteFail
 
 // ─── Инициализация настроек ────────────────────────────────────────────────
 desktop.invoke('get-download-path').then(p=>{ folderDisplay.textContent=p; folderDisplay2.textContent=p })
-desktop.invoke('get-browser').then(b=>{ browserSelect.value=b||'auto' })
+desktop.invoke('get-sessions').then(state=>{savedSessions=state.sites; if(state.warning) sessionFeedback='cookies-warning'; renderSession()})
 desktop.invoke('get-quality').then(q=>{
   document.getElementById('quality-select').value=q?.quality||'best'
   document.getElementById('format-select').value=q?.format||'h264'
@@ -490,8 +496,10 @@ function setRowState(entry,state){
   slot.disabled=done?!entry.canOpen:state==='cancelling'||refreshingCookiesUI||(uiBusy && state!=='active')
   find('.qprogress').hidden=state!=='active' && state!=='cancelling'
   entry.track.setAttribute('aria-label',t('downloading')+' · '+(entry.title||entry.url))
-  entry.note.hidden=!(login||entry.fileError||entry.stopFailed)
-  find('.qnote span').textContent=login?t('row-vimeo-help'):entry.fileError?t(entry.fileError):entry.stopFailed?t('row-stop-failed'):''
+  const unreadable=state==='error' && entry.unreadableFile
+  entry.note.hidden=!(login||unreadable||entry.fileError||entry.stopFailed)
+  find('.qnote span').textContent=login?t('row-vimeo-help'):unreadable?t('unreadable-file')+' '+unreadable:
+    entry.fileError?t(entry.fileError):entry.stopFailed?t('row-stop-failed'):''
   find('.qnote button').hidden=!login
 }
 
@@ -526,7 +534,7 @@ function toBytes(val,unit){ const u={B:1,KiB:1024,MiB:1048576,GiB:1073741824,KB:
 function setDownloading(on){
   uiBusy=on
   btnStart.disabled=on
-  btnCookies.disabled=on||refreshingCookiesUI
+  renderSession()
   document.getElementById('btn-clear').disabled=on
   for(const id of ['quality-select','format-select','audio-format-select']) document.getElementById(id).disabled=on
 
@@ -534,7 +542,7 @@ function setDownloading(on){
 }
 
 // ─── Браузер / качество ────────────────────────────────────────────────────
-browserSelect.addEventListener('change', ()=> desktop.send('set-browser', browserSelect.value))
+sessionService.onchange=()=>{sessionFeedback=''; renderSession()}
 function saveQualitySettings(){
   desktop.send('set-quality', {
     quality:document.getElementById('quality-select').value,
@@ -552,21 +560,28 @@ document.getElementById('btn-choose-folder-2').addEventListener('click', chooseF
 document.getElementById('btn-folder').addEventListener('click', ()=> desktop.send('open-folder'))
 
 // ─── Куки / Обновить ───────────────────────────────────────────────────────
-btnCookies.addEventListener('click', ()=>{
+function renderSession(){
+  const saved=savedSessions.includes(sessionService.value)
+  btnCookies.disabled=removeSession.disabled=sessionService.disabled=refreshingCookiesUI||uiBusy
+  removeSession.hidden=!saved
+  document.getElementById('cookies-feedback').textContent=t(sessionFeedback || (saved?'cookies-saved':'cookies-empty'))
+}
+function changeSession(action){
+  if(refreshingCookiesUI || uiBusy) return
   refreshingCookiesUI=true
-  btnCookies.disabled=true
+  sessionFeedback=action==='import'?'cookies-working':''
+  renderSession()
   updateRowControls()
-  desktop.send('update-cookies')
-})
-desktop.on('cookies-result', (e,result)=>{
-  refreshingCookiesUI=result.success===null
-  btnCookies.disabled=refreshingCookiesUI||uiBusy
+  desktop.send('update-cookies',sessionService.value,action)
+}
+btnCookies.onclick=()=>changeSession('import')
+removeSession.onclick=()=>changeSession('remove')
+desktop.on('cookies-result',(_event,result)=>{
+  refreshingCookiesUI=false
+  if(Array.isArray(result.sites)) savedSessions=result.sites
+  sessionFeedback=({busy:'cookies-busy','no-match':'cookies-no-match',failed:'cookies-failed'})[result.message]||''
+  renderSession()
   updateRowControls()
-  const statusKey = refreshingCookiesUI ? 'cookies-working' : result.success ? 'cookies-saved' :
-    ({ no_browser:'cookies-no-browser', busy:'cookies-busy' }[result.message] || 'cookies-failed')
-  const feedback=document.getElementById('cookies-feedback')
-  feedback.dataset.i18n=statusKey
-  feedback.textContent=t(statusKey)
 })
 
 // ─── Запуск скачивания ─────────────────────────────────────────────────────
@@ -622,11 +637,11 @@ desktop.on('queue-item-title',(e,{index,title})=>{
   const entry=activeQueue[index]
   if(entry && title){entry.title=title;updateHeading(entry)}
 })
-desktop.on('queue-item-done', (e,{index,result,itemId,title,bytes:fileBytes,canOpen,extension,historySaved})=>{
+desktop.on('queue-item-done', (e,{index,result,itemId,title,bytes:fileBytes,canOpen,extension,historySaved,unreadableFile})=>{
   const entry=activeQueue[index]
   const bytes=fileBytes??currentBytes
   currentBytes=0
-  if(entry){ entry.itemId=itemId; entry.title=title||entry.title; entry.bytes=bytes; entry.extension=extension; entry.canOpen=!!canOpen; setRowState(entry,result) }
+  if(entry){ entry.itemId=itemId; entry.title=title||entry.title; entry.bytes=bytes; entry.extension=extension; entry.canOpen=!!canOpen; entry.unreadableFile=unreadableFile; setRowState(entry,result) }
   if(result==='vimeo-login-required' && !tipShown){ tipShown=true; vimeoTip.hidden=false }
   if(historySaved===false) historyWriteFailed=true
   if(result!=='cancelled' && document.querySelector('#screen-history').classList.contains('active')) loadHistory()
@@ -791,8 +806,18 @@ function showText(title,body){
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.getElementById('vimeo-tip').hidden=true}})
 // ─── Обновления приложения ─────────────────────────────────────────────────
 const updateBanner=document.getElementById('update-banner')
-desktop.on('update-available', ()=>{ updateBanner.textContent=t('update-loading'); updateBanner.hidden=false })
-desktop.on('update-downloaded', ()=>{ updateBanner.textContent=t('update-ready'); updateBanner.hidden=false; updateBanner.onclick=()=>desktop.send('install-update') })
+let updateStatus='idle'
+function renderUpdateStatus(){
+  updateBanner.hidden=updateStatus==='idle'
+  updateBanner.textContent=updateBanner.hidden?'':t('update-'+updateStatus)
+  updateBanner.disabled=updateStatus!=='failed' && updateStatus!=='ready'
+}
+desktop.on('update-status', (_event,status)=>{ updateStatus=status; renderUpdateStatus() })
+updateBanner.onclick=()=>{
+  if(updateStatus==='failed') desktop.send('retry-update')
+  if(updateStatus==='ready') desktop.send('install-update')
+}
+window.addEventListener('online',()=>{ if(updateStatus==='failed') desktop.send('retry-update') })
 
 
 updateRowControls()
