@@ -6,7 +6,7 @@ const {version} = require('./package.json')
 
 const commands = new Set(['window-minimize','window-maximize','window-close','set-theme','set-lang','set-browser','set-quality','open-folder','update-cookies','download-queue','cancel-download','install-update'])
 const queries = new Set(['get-history','clear-history','get-download-path','get-quality','get-lang','get-browser','get-theme','choose-folder','get-link-title','get-link-info','reveal-download','drag-download'])
-const events = new Set(['cookies-result','queue-started','queue-item-start','queue-item-title','queue-cancel-failed','queue-progress','queue-item-done','queue-finished','queue-error','update-available','update-downloaded'])
+const events = new Set(['link-preview','cookies-result','queue-started','queue-item-start','queue-item-title','queue-cancel-failed','queue-progress','queue-item-done','queue-finished','queue-error','update-available','update-downloaded'])
 const documents = new Map([['license','LICENSE.md'],['disclaimer','DISCLAIMER.md'],['thirdparty','THIRD-PARTY.md']])
 
 contextBridge.exposeInMainWorld('downloadash', {

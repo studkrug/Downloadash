@@ -407,22 +407,54 @@ const infoInFlight = new Map()
 const waitingForProbe = []
 let activeProbes = 0
 const emptyInfo = {title:'', thumbnail:'', formats:[]}
-async function getLinkInfo(url, quality) {
+async function getLinkInfo(url, quality, sender) {
   if (!isSupportedUrl(url)) return emptyInfo
   const key = JSON.stringify([url, quality])
   const cached = infoCache.get(key)
   if (cached?.expires > Date.now()) return cached.info
-  if (infoInFlight.has(key)) return infoInFlight.get(key)
-  if (waitingForProbe.length >= 12) return emptyInfo
-  const request = (async () => {
+  const current = infoInFlight.get(key)
+  if (current) {
+    current.receivers.add(sender)
+    return current.promise
+  }
+  // The UI accepts up to 200 cards. Keep two extractors running at once.
+  if (infoInFlight.size >= 200) return emptyInfo
+  const receivers = new Set([sender])
+  function publish(data) {
+    for (const target of receivers) {
+      if (!target.isDestroyed()) target.send('link-preview', {url, ...data})
+    }
+  }
+  const promise = (async () => {
     if (activeProbes >= 2) await new Promise(resolve => waitingForProbe.push(resolve))
     else activeProbes++
     try {
+      const covers = new Map()
+      function cover(address) {
+        if (!address) return Promise.resolve('')
+        if (!covers.has(address)) covers.set(address, getThumbnail(address))
+        return covers.get(address)
+      }
+      // A public title and cover can arrive while yt-dlp is inspecting streams.
+      let finished = false
+      const embed = publicEmbed(url).then(data => {
+        if (data && !finished) {
+          if (data.title) publish({title:data.title})
+          cover(data.thumbnail).then(thumbnail => {
+            if (thumbnail && !finished) publish({thumbnail})
+          })
+        }
+        return data
+      })
       const metadata = await probeLink(url)
-      const embed = metadata?.title && metadata?.thumbnail ? null : await publicEmbed(url)
-      const title = cleanTitle(metadata?.title) || embed?.title || ''
-      const thumbnail = await getThumbnail(metadata?.thumbnail || embed?.thumbnail)
-      const info = { title, thumbnail, formats: availableFormats(metadata?.formats, quality) }
+      const formats = availableFormats(metadata?.formats, quality)
+      const titleFromProbe = cleanTitle(metadata?.title)
+      publish({title:titleFromProbe, formats})
+      const fallback = titleFromProbe && metadata?.thumbnail ? null : await embed
+      const title = titleFromProbe || fallback?.title || ''
+      const thumbnail = await cover(metadata?.thumbnail || fallback?.thumbnail)
+      const info = {title, thumbnail, formats}
+      finished = true
       if (infoCache.size >= 32) infoCache.delete(infoCache.keys().next().value)
       infoCache.set(key, {info, expires: Date.now() + (metadata ? 300000 : 15000)})
       return info
@@ -435,10 +467,10 @@ async function getLinkInfo(url, quality) {
       else activeProbes--
     }
   })()
-  infoInFlight.set(key, request)
-  return request
+  infoInFlight.set(key, {promise, receivers})
+  return promise
 }
-ipcMain.handle('get-link-info', (_event, url) => getLinkInfo(url, normalizeOptions(settings).quality))
+ipcMain.handle('get-link-info', (event, url) => getLinkInfo(url, normalizeOptions(settings).quality, event.sender))
 
 async function getMediaFile(directory, filename) {
   if (typeof filename !== 'string' || !path.isAbsolute(filename) || !mediaExtension.test(filename)) return null
@@ -675,7 +707,7 @@ ipcMain.on('download-queue', async (event, urls) => {
   const items = urls.map(value => {
     const row = typeof value === 'string' ? {url:value} : value || {}
     const options = normalizeOptions(row, settings)
-    return { ...options, url:row.url, explicitFormat:row.format === options.format }
+    return { ...options, url:row.url, explicitFormat:row.formatExplicit !== false && row.format === options.format }
   })
   const invalid = items.map(({url}, i) => typeof url === 'string' && isSupportedUrl(url) ? -1 : i).filter(i => i >= 0)
   if (invalid.length) {

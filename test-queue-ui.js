@@ -46,7 +46,9 @@ for (const name of ['download-queue', 'cancel-download', 'open-folder', 'update-
 }
 const longTitle='Clip 7000 — evening light along the coast after the storm, extended cut'
 const thumbnail='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6xY4AAAAASUVORK5CYII='
+let finishSlowProbe
 ipcMain.handle('get-link-info', (_, url) => {
+  if(url.endsWith('/7999')) return new Promise(resolve=>{finishSlowProbe=resolve})
   const id=url.split('/').pop()
   const formats=id==='7002'?['webm']:id==='7003'?[]:['h264','h265','webm']
   return {title:id==='7000'?longTitle:'Clip '+id,thumbnail:id==='7000'?thumbnail:'',formats}
@@ -122,7 +124,7 @@ app.whenReady().then(async () => {
     `)
     assert.deepEqual(await choices(0),['h264','h265','webm'])
     assert.deepEqual(await choices(2),['webm'])
-    assert.deepEqual(await choices(3),['auto'])
+    assert.deepEqual(await choices(3),['h264'])
     assert.equal(await page("document.querySelector('.qrow:nth-child(3) select').disabled"),true)
     await until(()=>page("document.querySelector('.cover img').naturalWidth>0"), 'Preview did not load')
     await page("document.querySelector('.qtitle').focus({preventScroll:true}); document.querySelector('.qtitle').dispatchEvent(new FocusEvent('focus'))")
@@ -178,7 +180,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(matching('download-queue').map(call => call.arg), [
       urls.map((url, index) => ({
         url, audioOnly:index===0, subtitles:index===1, audioFormat:index===0?'wav':'mp3',
-        format:({0:'webm',1:'h265',2:'webm',3:'auto'})[index] || 'h264'
+        formatExplicit:index<2, format:({0:'webm',1:'h265',2:'webm'})[index] || 'h264'
       }))
     ])
 
@@ -277,7 +279,7 @@ app.whenReady().then(async () => {
     assert.match(await page("document.querySelector('.st-vimeo-login-required .qnote').innerText"), /Vimeo/)
     await click('.st-cancelled .qslot')
     await until(() => matching('download-queue').length === 2, 'Retry did not start')
-    assert.deepEqual(matching('download-queue')[1].arg, [{ url: urls[0], audioOnly: true, subtitles: false, format:'webm', audioFormat:'wav' }])
+    assert.deepEqual(matching('download-queue')[1].arg, [{ url: urls[0], audioOnly: true, subtitles: false, format:'webm', formatExplicit:true, audioFormat:'wav' }])
     signal('queue-started')
     signal('queue-item-start', { index: 0, itemId: 204 })
     signal('queue-item-done', { index: 0, itemId: 204, result: 'done', title: 'Audio', bytes: 1024, canOpen: true })
@@ -300,7 +302,7 @@ app.whenReady().then(async () => {
       await click('[data-doc=release]')
       const title=await readText('#doc-title')
       assert.ok(title.includes(await readText('#about-version')))
-      assert.match(await readText('#doc-body'),language==='ru'?/История хранится/:/History is saved locally/)
+      assert.match(await readText('#doc-body'),language==='ru'?/Название ролика/:/The video title/)
       assert.equal(await page("document.querySelector('#download-guide').hidden"),true)
       await click('#doc-close')
     }
@@ -334,6 +336,20 @@ app.whenReady().then(async () => {
     await click('.rail-btn[data-screen=home]')
     await click('#btn-clear')
     assert.equal(await page("document.querySelectorAll('.qrow').length"), 0)
+    await page("document.querySelector('#format-select').value='h265'")
+    const slowUrl='https://vimeo.com/7999'
+    await importLinks([slowUrl])
+    await click('.qrow .qslot')
+    await until(()=>matching('download-queue').at(-1).arg[0].url===slowUrl,'Immediate download blocked on metadata')
+    const sent=matching('download-queue').at(-1).arg[0]
+    assert.equal(sent.format,'h265')
+    assert.equal(sent.formatExplicit,false)
+    signal('link-preview',{url:slowUrl,title:'Early title',formats:['webm']})
+    await until(()=>readText('.qtitle').then(title=>title==='Early title'),'Partial title was not applied')
+    assert.equal(await page("document.querySelector('.qrow select').value"),'h265')
+    finishSlowProbe({title:'Early title',formats:['webm']})
+    signal('queue-finished',{done:0,error:0,cancelled:1,audioDone:0})
+    await until(()=>page("document.querySelector('.qrow select').value==='webm'"),'Retry did not get newly discovered format')
     console.log('PASS Electron UI: 16 unique links, previews, format choices, captions, keyboard title, responsive controls, cancel, retry, drag, reveal, localization, history and notifications.')
     app.exit(0)
   } catch (error) {

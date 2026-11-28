@@ -365,13 +365,45 @@ function renderFormats(entry){
   entry.el.querySelector('.format-note').hidden=!entry.audioOnly||entry.audioFormat!=='wav'
 }
 
+function applyCardPreview(entry, info){
+  if(!info || !entry.el.isConnected) return
+  if(info.title && !entry.title){ entry.title=info.title; updateHeading(entry) }
+  if(info.thumbnail && /^data:image\/(?:png|jpeg|webp);base64,/.test(info.thumbnail)){
+    const img=entry.el.querySelector('.cover img')
+    if(img.getAttribute('src')!==info.thumbnail){
+      img.onload=()=>{img.hidden=false}
+      img.src=info.thumbnail
+    }
+  }
+  if(Array.isArray(info.formats)){
+    entry.available=Object.keys(videoLabels).filter(id=>info.formats.includes(id))
+    if(!activeQueue.includes(entry)) applyAvailableFormats(entry)
+  }
+}
+
+function applyAvailableFormats(entry){
+  if(!entry.available?.length) return
+  entry.formats=entry.available
+  if(!entry.formats.includes(entry.format)){
+    entry.format=entry.formats[0]
+    entry.formatExplicit=false
+  }
+  renderFormats(entry)
+}
+
+desktop.on('link-preview',(_event,info)=>{
+  const entry=queueItems.find(item=>item.url===info.url)
+  if(entry) applyCardPreview(entry,info)
+})
+
 function addCard(url){
   const el=document.getElementById('card-template').content.firstElementChild.cloneNode(true)
   const get=selector=>el.querySelector(selector)
   const host=url.hostname.toLowerCase()
   const source=/youtu/.test(host)?'YouTube':/vimeo/.test(host)?'Vimeo':/instag/.test(host)?'Instagram':/pinterest|pin\.it/.test(host)?'Pinterest':'VK'
+  const preferred=document.getElementById('format-select').value||'h264'
   const entry={el,url:url.href,source,title:'',state:'queued',audioOnly:false,subtitles:false,
-    format:'auto',formats:['auto'],audioFormat:document.getElementById('audio-format-select').value||'mp3',
+    format:preferred,formats:[preferred],formatExplicit:false,audioFormat:document.getElementById('audio-format-select').value||'mp3',
     heading:get('.qtitle'),meta:get('.qmeta'),slot:get('.qslot'),fill:get('.qfill'),track:get('.qtrack'),note:get('.qnote'),
     select:get('.format-field select'),percent:null}
   el.querySelectorAll('[data-i18n]').forEach(node=>node.textContent=t(node.dataset.i18n))
@@ -382,7 +414,7 @@ function addCard(url){
   get('.subs').onclick=()=>{entry.subtitles=!entry.subtitles;setRowState(entry,entry.state)}
   entry.select.addEventListener('change',()=>{
     if(entry.audioOnly) entry.audioFormat=entry.select.value
-    else entry.format=entry.select.value
+    else { entry.format=entry.select.value; entry.formatExplicit=true }
     renderFormats(entry)
   })
   for(const name of ['pointerdown','keydown','focus']) entry.select.addEventListener(name,()=>placePicker(entry.select))
@@ -418,22 +450,7 @@ function addCard(url){
   queueItems.push(entry)
   queueList.append(el)
   setRowState(entry,'queued')
-  desktop.invoke('get-link-info',entry.url).then(info=>{
-    if(!info || !el.isConnected) return
-    if(info.title && !entry.title) entry.title=info.title
-    if(typeof info.thumbnail==='string' && /^data:image\/(?:png|jpeg|webp);base64,/.test(info.thumbnail)){
-      const img=get('.cover img')
-      img.onload=()=>{img.hidden=false}
-      img.src=info.thumbnail
-    }
-    const available=Object.keys(videoLabels).filter(id=>Array.isArray(info.formats) && info.formats.includes(id))
-    if(available.length){
-      entry.formats=available
-      const preferred=document.getElementById('format-select').value
-      entry.format=available.includes(preferred)?preferred:available[0]
-    }
-    setRowState(entry,entry.state)
-  }).catch(()=>{})
+  desktop.invoke('get-link-info',entry.url).then(info=>applyCardPreview(entry,info)).catch(()=>{})
 }
 
 const rowStates={queued:'queued',active:'downloading',cancelling:'row-cancelling',cancelled:'row-cancelled',
@@ -558,7 +575,7 @@ function startDownload(entries){
   const toDownload=entries.filter(e=> e.url && e.state!=='done')
   if(!toDownload.length) return
   const urls=toDownload.map(e=>({
-    url:e.url, audioOnly:e.audioOnly, format:e.format, audioFormat:e.audioFormat,
+    url:e.url, audioOnly:e.audioOnly, format:e.format, formatExplicit:e.formatExplicit, audioFormat:e.audioFormat,
     subtitles:!e.audioOnly && e.subtitles
   }))
   activeQueue=toDownload
@@ -631,7 +648,9 @@ function renderQueueStatus(){
 }
 
 desktop.on('queue-finished', (e,summary)=>{
+  const finished=activeQueue
   activeQueue=[]
+  finished.forEach(applyAvailableFormats)
   setDownloading(false)
   lastSummary=summary; renderQueueStatus()
   if(summary.done>0) notifyCompletion(queueStatus.textContent)

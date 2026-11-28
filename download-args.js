@@ -69,12 +69,14 @@ function availableFormats(formats, quality) {
   if (!Array.isArray(formats)) return []
   const usable = formats.filter(f => f && !f.has_drm && f.ext !== 'mhtml')
   const withinCap = f => !qualities.includes(quality) || (f.height > 0 && f.height <= Number(quality))
-  const hasAudio = usable.some(f => f.acodec && f.acodec !== 'none')
-  const webmAudioOnly = usable.some(f => f.vcodec === 'none' && webmAudio.test(f.acodec))
+  const hasAudio = f => !!f.acodec && f.acodec !== 'none'
+  const silentSource = !usable.some(hasAudio)
+  const separateAudio = usable.filter(f => f.vcodec === 'none' && hasAudio(f))
   return Object.keys(codecs).filter(key => usable.some(f => {
     if (!withinCap(f) || !codecs[key].test(f.vcodec)) return false
-    if (key !== 'webm') return true
-    return webmAudio.test(f.acodec) || (f.acodec === 'none' && (webmAudioOnly || !hasAudio))
+    if (silentSource) return true
+    const compatible = key === 'webm' ? stream => webmAudio.test(stream.acodec) : hasAudio
+    return compatible(f) || (f.acodec === 'none' && separateAudio.some(compatible))
   }))
 }
 
@@ -83,9 +85,10 @@ function buildFormatArg(settings) {
   const height = quality === 'best' ? '' : `[height<=${quality}]`
   const codec = codecs[format] ? `[vcodec~='(?i)${codecs[format].source}']` : ''
   const filter = codec + height
-  // A source can offer separate streams, one combined file, or a silent clip.
+  // yt-dlp's "b" also matches video-only when the entire source is silent.
   const audio = format === 'webm' ? `[acodec~='(?i)${webmAudio.source}']` : ''
-  const selector = `bv${filter}+ba${audio}/b${filter}${audio}/bv${filter}`
+  const silentWebm = format === 'webm' ? `/b${filter}[acodec=none]` : ''
+  const selector = `bv${filter}+ba${audio}/b${filter}${audio}${silentWebm}`
   if (!codec) return ['-f', selector]
   const ext = format === 'webm' ? 'webm' : 'mp4'
   return ['-f', selector, '--merge-output-format', ext, '--remux-video', ext]
@@ -105,7 +108,7 @@ function buildArgs(url, withCookies, settings, ctx) {
   } else {
     args.push(...buildFormatArg(options))
     if (options.subtitles) {
-      args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru,en', '--sub-format', 'srt/best', '--convert-subs', 'srt')
+      args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'ru(?:[-_].+)?,en(?:[-_].+)?', '--sub-format', 'srt/best', '--convert-subs', 'srt')
     }
   }
   // Separate requested variants also while yt-dlp is writing intermediate streams.

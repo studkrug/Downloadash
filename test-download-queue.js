@@ -46,7 +46,7 @@ function harness(options = {}) {
   const files = new Map()
   const settings = { downloadPath: 'D:/fake-downloads', format: 'webm', ...options.settings }
   const drags = []
-  const event = { sender: { startDrag: item => drags.push(item) }, reply: (name, data) => messages.push([name, data]) }
+  const event = { sender: { isDestroyed: () => false, send: (name, value) => messages.push([name, value]), startDrag: item => drags.push(item) }, reply: (name, data) => messages.push([name, data]) }
   const electron = {
     app: { isPackaged: false, getPath: () => 'D:/fake-profile', whenReady: () => new Promise(() => {}) },
     nativeImage: { createFromPath: () => ({ resize: () => 'drag-icon' }) },
@@ -414,7 +414,7 @@ test('thumbnail data is fetched anonymously from a supported CDN and checked by 
     return new Response(bytes, {headers:{'content-type':'image/jpeg'}})
   }})
   for (const [i, name] of ['cover.jpg','fake.jpg'].entries()) {
-    const request = q.getInfo(vimeo + i)
+    const request = q.getInfo('https://vk.com/video-42_' + i)
     await tick()
     q.downloads[i].stdout.emit('data', JSON.stringify({title:'Clip',thumbnail:'https://i.vimeocdn.com/' + name}) + '\n[]\n')
     q.downloads[i].emit('close',0)
@@ -474,4 +474,33 @@ test('a pasted list runs at most three title requests at once', async () => {
   }
   assert.deepEqual(await titles, Array(10).fill('Clip'))
   assert.equal(maximum, 3)
+})
+
+test('a public title and actual formats arrive independently of slow artwork', async () => {
+  let deliverImage
+  const waiting = new Promise(resolve => { deliverImage = resolve })
+  const q = harness({fetch: async url => url.hostname === 'www.youtube.com'
+    ? {ok:true,json:async () => ({title:'Early title',thumbnail_url:'https://i.ytimg.com/test.jpg'})}
+    : waiting})
+  const info = q.getInfo(youtube)
+  await tick()
+  assert.deepEqual(q.data('link-preview').map(p => p.title), ['Early title'])
+  q.downloads[0].stdout.emit('data','{"title":"Final","thumbnail":"https://i.ytimg.com/test.jpg"}\n[{"vcodec":"avc1"}]\n')
+  q.downloads[0].emit('close',0)
+  await tick()
+  assert.deepEqual([...q.data('link-preview').find(p => p.formats).formats], ['h264'])
+  deliverImage(new Response(Buffer.from('ffd8ffdb','hex'),{headers:{'content-type':'image/jpeg'}}))
+  assert.match((await info).thumbnail,/^data:image\/jpeg/)
+})
+
+test('a paste of sixteen links eventually inspects every card with at most two active probes', async () => {
+  const q = harness()
+  const results = Array.from({length:16}, (_,i) => q.getInfo('https://vk.com/video-42_' + i))
+  for(let i=0;i<16;i++){
+    await tick()
+    assert.equal(q.downloads.length,Math.min(i+2,16))
+    q.downloads[i].stdout.emit('data','{"title":"Clip '+i+'"}\n[]\n')
+    q.downloads[i].emit('close',0)
+  }
+  assert.equal((await Promise.all(results)).filter(info => info.title).length,16)
 })
