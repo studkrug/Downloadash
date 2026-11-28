@@ -22,6 +22,10 @@ contextBridge.exposeInMainWorld('downloadash', {
     if(events.has(channel)) ipcRenderer.on(channel,(_event,...args)=>callback(null,...args))
   },
   readDocument(key){
+    if(key==='release'){
+      try { return fs.readFileSync(path.join(__dirname,'RELEASE_NOTES_v'+version+'.md'),'utf8') }
+      catch { return '' }
+    }
     if(!documents.has(key)) return ''
     try { return fs.readFileSync(path.join(__dirname,'legal',documents.get(key)),'utf8') }
     catch { return '' }

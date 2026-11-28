@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Downloadash video and audio downloader",
   "author": "Manrust",
   "main": "main.js",
@@ -46,6 +46,8 @@
       "icon.png",
       "brand-logo.svg",
       "brand-grain.png",
+      "guide/*.png",
+      "RELEASE_NOTES_v*.md",
       "youtube_white.svg",
       "vimeo_white.svg",
       "vk_white.svg",

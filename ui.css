@@ -118,7 +118,7 @@ svg { display: block; width: 22px; height: 22px; flex: none; fill: none; stroke:
 #btn-clear { font-size: 12px; color: var(--muted); }
 .queue-viewport { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--popup-edge) transparent; margin: -2px -5px -4px -2px; padding: 2px 5px 4px 2px; }
 .queue-list { display: flex; flex-direction: column; gap: 13px; }
-.qrow { --gap: clamp(10px, 1.18vw, 17px); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--btn-w); align-items: center; gap: 0 var(--gap); padding: clamp(12px, 1.11vw, 16px) clamp(14px, 1.45vw, 21px); min-width: 0; min-height: clamp(82px, 7.02vw, 101px); border-radius: 15px; border: 1px solid var(--edge); background-color: var(--glass); box-shadow: inset 0 0 0 1px var(--rim), 0 2px 3px var(--shadow); }
+.qrow { --gap: clamp(10px, 1.18vw, 17px); position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--btn-w) 28px; align-items: center; gap: 0 var(--gap); padding: clamp(12px, 1.11vw, 16px) clamp(14px, 1.45vw, 21px); min-width: 0; min-height: clamp(82px, 7.02vw, 101px); border-radius: 15px; border: 1px solid var(--edge); background-color: var(--glass); box-shadow: inset 0 0 0 1px var(--rim), 0 2px 3px var(--shadow); }
 .file-grip { display: flex; align-items: center; gap: clamp(12px, 1.53vw, 22px); min-width: 0; }
 .file-grip[draggable=true], .drag-handle[draggable=true] { cursor: grab; }
 .file-grip[draggable=true]:active, .drag-handle[draggable=true]:active { cursor: grabbing; }
@@ -154,12 +154,15 @@ svg { display: block; width: 22px; height: 22px; flex: none; fill: none; stroke:
 .done-label svg { width: 17px; height: 17px; color: var(--green); }
 .drag-handle { width: fit-content; font-size: 13px; color: var(--sub); }
 .drag-handle svg { width: 17px; height: 17px; }
-.qslot { min-height: 43px; }
+.qslot { min-height: 43px; padding-inline: 6px; white-space: nowrap; }
 .qslot:disabled:not(.st-done .qslot), .mode-switch button:disabled, .text-action:disabled { opacity: .65; }
-.remove-link { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; padding: 2px; color: var(--sub); opacity: 0; }
-.remove-link svg { width: 14px; height: 14px; }
-.qrow:is(:hover,:focus-within) .remove-link { opacity: 1; }
-.qfill { position: absolute; left: 2%; bottom: 3px; height: 2px; max-width: 96%; border-radius: 3px; background: var(--green); pointer-events: none; }
+.remove-link { grid-column: 4; grid-row: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; color: var(--muted); }
+.remove-link svg { width: 16px; height: 16px; }
+.remove-link:is(:hover,:focus-visible) { color: var(--ink); border-color: var(--rim); background: var(--button); }
+.remove-link:disabled { visibility: hidden; }
+.qprogress { position: absolute; inset: -1px; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.qtrack { position: absolute; inset: auto 0 0; height: 5px; background: var(--well); box-shadow: inset 0 1px 2px var(--shadow), 0 -1px 0 var(--rim); }
+.qfill { width: 0; height: 100%; background: var(--green); box-shadow: 0 0 7px color-mix(in srgb,var(--green) 55%,transparent); }
 .qnote { grid-column: 1/-1; padding-top: 8px; color: var(--error); }
 .qnote button { color: var(--ink); text-decoration: underline; }
 .st-error .qmeta, .st-vimeo-login-required .qmeta { color: var(--error); }
@@ -219,16 +222,31 @@ svg { display: block; width: 22px; height: 22px; flex: none; fill: none; stroke:
 .platform-icons img { height: 22px; width: 23px; object-fit: contain; opacity: .78; }
 [data-theme="light"] .platform-icons img { filter: invert(1); }
 .about-ver { margin: 6px 0 20px; }
+#screen-about > * { max-width: 760px; }
 .about-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 0; text-align: left; }
 .about-row:hover { color: var(--ink); }
 .about-row svg { width: 17px; height: 17px; }
 .about-foot { margin-top: 22px; }
 dialog, #vimeo-tip { background: var(--popup); border: 1px solid var(--popup-edge); border-radius: 12px; color: var(--text); padding: 20px; box-shadow: 0 8px 28px var(--shadow); }
-dialog { width: min(560px,85vw); max-height: 80vh; }
+dialog { width: min(600px,calc(100vw - 40px)); max-height: calc(100dvh - 56px); }
+dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog:has(#download-guide:not([hidden])) { width: min(874px,calc(100vw - 40px)); padding: clamp(16px,2vw,26px); }
 dialog::backdrop { background: #0007; }
 .doc-head, .tip-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#doc-body { margin-top: 15px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.doc-head { flex: none; }
+#doc-title { font-size: 19px; font-weight: 510; color: var(--ink); }
+#doc-body { margin-top: 15px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; overflow: auto; }
+#doc-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 7px; }
+#doc-close:hover { background: var(--popup-focus); }
 #doc-close svg { width: 18px; height: 18px; }
+#download-guide { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; overflow-y: auto; overscroll-behavior: contain; margin: 18px 0 0; padding: 0 3px 3px 0; scrollbar-width: thin; }
+#download-guide li { counter-increment: step; min-width: 0; }
+.guide-art { display: grid; place-items: center; overflow: hidden; border-radius: 10px; border: 1px solid var(--rim); background: var(--panel); aspect-ratio: 3.6; }
+.guide-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#download-guide h3 { display: flex; align-items: baseline; gap: 8px; margin: 11px 0 4px; font-size: 15px; font-weight: 500; color: var(--ink); }
+#download-guide h3::before { content: counter(step,decimal-leading-zero); color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+#download-guide p { margin: 0; color: var(--sub); font-size: 13px; line-height: 1.52; }
+@media(max-width: 620px) { #download-guide { grid-template-columns: 1fr; } }
 #vimeo-tip { position: fixed; right: 30px; top: 52px; max-width: 370px; z-index: 5; }
 #vimeo-tip p { font-size: 14px; }
 #update-banner { position: fixed; bottom: 4px; left: 50%; transform: translateX(-50%); border-radius: 6px; padding: 4px 10px; background: var(--popup); color: var(--ink); }
@@ -240,7 +258,7 @@ dialog::backdrop { background: #0007; }
   .row-options { grid-template-columns: clamp(133px,12vw,150px) clamp(102px,9vw,113px) 90px; }
 }
 @media(max-width: 1020px) {
-  :root { --rail-w: 155px; --rail-pad: 10px; --pad: 22px; --btn-w: 130px; }
+  :root { --rail-w: 155px; --rail-pad: 10px; --pad: 22px; --btn-w: 150px; }
   .rail-foot { margin-left: 0; gap: 4px; }
   .rail-btn { gap: 8px; }
   .row-options { grid-template-columns: 130px 102px 90px; gap: 7px; }
@@ -248,7 +266,8 @@ dialog::backdrop { background: #0007; }
   .cover { width: 62px; }
 }
 @media(max-width: 960px) {
-  .qrow { grid-template-columns: minmax(0,1fr) var(--btn-w); gap: 8px 12px; padding: 12px 15px; }
+  .qrow { grid-template-columns: minmax(0,1fr) var(--btn-w) 28px; gap: 8px 12px; padding: 12px 15px; }
+  .remove-link { grid-column: 3; }
   .file-grip { grid-column: 1; grid-row: 1; }
   .row-options { grid-row: 2; grid-column: 1/-1; grid-template-columns: 151px 116px 1fr; gap: 14px; }
   .qslot { grid-column: 2; grid-row: 1; }

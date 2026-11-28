@@ -190,11 +190,11 @@
         <!-- ═══ О ПРОГРАММЕ ═══ -->
         <section class="screen" id="screen-about">
           <div class="screen-title" data-i18n="title-about">О программе</div>
-          <div class="platform-icons" id="pf-row"></div><div class="about-sub" data-i18n="about-sub">Скачивание видео и аудио — YouTube, Vimeo, Instagram, Pinterest, VK.</div>
-          <div class="about-ver">v<span id="about-version">2.0.0</span></div>
+          <div class="platform-icons" id="pf-row"></div><div class="about-sub" data-i18n="about-sub">Сохраняйте видео и аудио по ссылкам из YouTube, Vimeo, Instagram, Pinterest и ВКонтакте.</div>
+          <div class="about-ver">v<span id="about-version"></span></div>
 
-          <button class="about-row" id="btn-help"><span class="a-label" data-i18n="about-welcome">Показать приветствие ещё раз</span><span class="a-ico"><svg><use href="#i-play"/></svg></span></button>
-          <button class="about-row" data-doc="release"><span class="a-label" data-i18n="about-release">Что нового — release notes</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
+          <button class="about-row" id="btn-help"><span class="a-label" data-i18n="about-welcome">Как скачать видео</span><span class="a-ico"><svg aria-hidden="true"><use href="#i-external"/></svg></span></button>
+          <button class="about-row" data-doc="release"><span class="a-label" data-i18n="about-release">Что нового</span><span class="a-ico"><svg aria-hidden="true"><use href="#i-external"/></svg></span></button>
           <button class="about-row" data-doc="license"><span class="a-label" data-i18n="about-license">Лицензия MIT</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
           <button class="about-row" data-doc="disclaimer"><span class="a-label" data-i18n="about-disclaimer">Дисклеймер</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
           <button class="about-row" data-doc="thirdparty"><span class="a-label" data-i18n="about-thirdparty">Сторонние компоненты</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
@@ -215,6 +215,16 @@
   <dialog id="doc-overlay" aria-labelledby="doc-title"><div class="doc-head">
     <b id="doc-title"></b><button id="doc-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div id="doc-body"></div>
+    <ol id="download-guide" hidden>
+      <li><div class="guide-art"><img data-step="add" alt=""></div>
+        <h3 data-i18n="guide-add"></h3><p data-i18n="guide-add-body"></p></li>
+      <li><div class="guide-art"><img data-step="format" alt=""></div>
+        <h3 data-i18n="guide-format"></h3><p data-i18n="guide-format-body"></p></li>
+      <li><div class="guide-art"><img data-step="download" alt=""></div>
+        <h3 data-i18n="guide-download"></h3><p data-i18n="guide-download-body"></p></li>
+      <li><div class="guide-art"><img data-step="file" alt=""></div>
+        <h3 data-i18n="guide-file"></h3><p data-i18n="guide-file-body"></p></li>
+    </ol>
   </dialog>
   <button id="update-banner" hidden></button>
   <div id="title-tip" role="tooltip" popover="manual"></div>
@@ -239,7 +249,7 @@
         <span class="drag-handle"><svg aria-hidden="true"><use href="#i-grip"/></svg><span data-i18n="drag-file">Перетащить файл</span></span></div>
       <button class="qslot"></button>
       <button class="remove-link"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-      <div class="qfill"></div>
+      <div class="qprogress" hidden><div class="qtrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="qfill"></div></div></div>
       <div class="qnote" hidden><span></span> <button data-i18n="title-settings">Настройки</button></div>
     </article>
   </template>

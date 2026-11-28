@@ -20,8 +20,14 @@ const T = {
     "unsupported": "Проверьте ссылки",
     "overflow": "Очередь заполнена",
     "help-title": "Как скачать видео",
-    "help-body": "Вставьте одну или несколько ссылок и нажмите плюс. Для каждой карточки выберите видео или аудио и при необходимости включите субтитры. Нажмите «Скачать» или «Скачать всё». Потяните за название или значок готового файла, чтобы перенести его в монтажную программу или папку. Кнопка «Показать в папке» выделяет готовый файл в Проводнике. Выбор формата находится в карточке. Качество и папку можно изменить в настройках.",
-    "release-text": "В Downloadash 2 появился общий ввод ссылок, пакетное добавление и карточки роликов. У каждой загрузки свой режим, субтитры, отмена и переход к готовому файлу в Проводнике.",
+    "guide-add": "Добавьте ссылки",
+    "guide-add-body": "Вставьте одну ссылку или сразу несколько в поле «Загрузки». Нажмите плюс или Enter. Для каждой ссылки появится карточка.",
+    "guide-format": "Выберите формат",
+    "guide-format-body": "Видео выбрано сразу. Рядом можно выбрать формат и включить субтитры, если они есть у ролика. Для звука выберите «Аудио», затем MP3, M4A или WAV.",
+    "guide-download": "Начните загрузку",
+    "guide-download-body": "Нажмите «Скачать» у ролика или «Скачать всё» над очередью. Процент и зелёная полоска покажут ход загрузки. «Отменить» остановит только этот ролик.",
+    "guide-file": "Заберите файл",
+    "guide-file-body": "Когда появится «Скачано», потяните за название или «Перетащить файл» в монтажную программу или папку. «Показать в папке» выделит файл в Проводнике.",
     "minimize": "Свернуть",
     "maximize": "Развернуть / восстановить",
     "dark": "Тёмная тема",
@@ -49,8 +55,8 @@ const T = {
     'label-theme':'Тема приложения','label-lang':'Язык',
     'title-history':'История','m-done':'Готово','m-errors':'Ошибки','m-total':'Всего скачано',
     'h-file':'Файл','h-time':'Время','h-size':'Размер','h-empty':'Пока пусто — скачанные файлы появятся здесь.','btn-history-clear':'Очистить историю',
-    'title-about':'О программе','about-sub':'Скачивание видео и аудио — YouTube, Vimeo, Instagram, Pinterest, VK.',
-    'about-welcome':'Как скачать видео','about-release':'Что нового — release notes',
+    'title-about':'О программе','about-sub':'Сохраняйте видео и аудио по ссылкам из YouTube, Vimeo, Instagram, Pinterest и ВКонтакте.',
+    'about-welcome':'Как скачать видео','about-release':'Что нового',
     'about-license':'Лицензия MIT','about-disclaimer':'Дисклеймер','about-thirdparty':'Сторонние компоненты',
     'about-stack':'Использует yt-dlp, FFmpeg, Deno, Electron','about-studio':'Производство «Студия Круг» · 2026',
     'status-busy':'Уже идёт скачивание.','preparing':'Подготовка...','merging':'Объединение...','queue-of':' из ',
@@ -74,8 +80,14 @@ const T = {
     "unsupported": "Check these links",
     "overflow": "Queue full",
     "help-title": "How to download",
-    "help-body": "Paste one or more links and press plus. Choose Video or Audio for each card and enable subtitles if needed. Select Download or Download all. Drag the finished file by its title or icon into an editor or a folder. Select Show in folder to locate the finished file in Explorer. Choose the format in the card. Resolution and destination are in Settings.",
-    "release-text": "Downloadash 2 introduces batch import and individual media cards. Each download has its own format, subtitles, cancellation and file action.",
+    "guide-add": "Add your links",
+    "guide-add-body": "Paste one link or a list into the field on Downloads. Press the plus button or Enter. Each link gets its own card.",
+    "guide-format": "Choose a format",
+    "guide-format-body": "Video is selected by default. Pick a format and turn on subtitles if the video has them. For sound only, choose Audio, then MP3, M4A or WAV.",
+    "guide-download": "Start the download",
+    "guide-download-body": "Choose Download on a card or Download all above the queue. The percentage and green bar show progress. Cancel stops only that item.",
+    "guide-file": "Use the file",
+    "guide-file-body": "Once Downloaded appears, drag the title or Drag file into an editor or folder. Show in folder selects the file in File Explorer.",
     "minimize": "Minimize",
     "maximize": "Maximize / restore",
     "dark": "Dark theme",
@@ -103,8 +115,8 @@ const T = {
     'label-theme':'App theme','label-lang':'Language',
     'title-history':'History','m-done':'Done','m-errors':'Errors','m-total':'Total downloaded',
     'h-file':'File','h-time':'Time','h-size':'Size','h-empty':'Empty for now — downloaded files will appear here.','btn-history-clear':'Clear history',
-    'title-about':'About','about-sub':'Download video and audio — YouTube, Vimeo, Instagram, Pinterest, VK.',
-    'about-welcome':'How to download','about-release':'What\'s new — release notes',
+    'title-about':'About','about-sub':'Save video and audio from YouTube, Vimeo, Instagram, Pinterest and VK.',
+    'about-welcome':'How to download','about-release':'What\'s new',
     'about-license':'MIT License','about-disclaimer':'Disclaimer','about-thirdparty':'Third-party components',
     'about-stack':'Uses yt-dlp, FFmpeg, Deno, Electron','about-studio':'Made by Studio Krug · 2026',
     'status-busy':'Download already in progress.','preparing':'Preparing...','merging':'Merging...','queue-of':' of ',
@@ -358,8 +370,8 @@ function addCard(url){
   const source=/youtu/.test(host)?'YouTube':/vimeo/.test(host)?'Vimeo':/instag/.test(host)?'Instagram':/pinterest|pin\.it/.test(host)?'Pinterest':'VK'
   const entry={el,url:url.href,source,title:'',state:'queued',audioOnly:false,subtitles:false,
     format:'auto',formats:['auto'],audioFormat:document.getElementById('audio-format-select').value||'mp3',
-    heading:get('.qtitle'),meta:get('.qmeta'),slot:get('.qslot'),fill:get('.qfill'),note:get('.qnote'),
-    select:get('.format-field select'),percent:0}
+    heading:get('.qtitle'),meta:get('.qmeta'),slot:get('.qslot'),fill:get('.qfill'),track:get('.qtrack'),note:get('.qnote'),
+    select:get('.format-field select'),percent:null}
   el.querySelectorAll('[data-i18n]').forEach(node=>node.textContent=t(node.dataset.i18n))
   el.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
     entry.audioOnly=button.dataset.mode==='audio'
@@ -438,7 +450,7 @@ function setRowState(entry,state){
   }
   find('.drag-handle').hidden=!draggable
   const size=entry.bytes && done?displaySize(entry.bytes):''
-  const stateLabel=done?entry.extension?.toUpperCase():state==='active' && entry.percent?entry.percent+'%':t(rowStates[state])
+  const stateLabel=done?entry.extension?.toUpperCase():state==='active' && entry.percent!==null?entry.percent+'%':t(rowStates[state])
   entry.meta.textContent=[entry.source,stateLabel,size].filter(Boolean).join(' · ')
   find('.row-options').hidden=done
   find('.final-mode').hidden=!done
@@ -457,7 +469,8 @@ function setRowState(entry,state){
     state==='active'?'stop':state==='cancelling'?'row-cancelling':'row-retry'
   slot.textContent=t(key)
   slot.disabled=done?!entry.canOpen:state==='cancelling'||refreshingCookiesUI||(uiBusy && state!=='active')
-  entry.fill.style.width=(state==='active'||state==='cancelling'?entry.percent:0)+'%'
+  find('.qprogress').hidden=state!=='active' && state!=='cancelling'
+  entry.track.setAttribute('aria-label',t('downloading')+' · '+(entry.title||entry.url))
   entry.note.hidden=!(login||entry.fileError||entry.stopFailed)
   find('.qnote span').textContent=login?t('row-vimeo-help'):entry.fileError?t(entry.fileError):entry.stopFailed?t('row-stop-failed'):''
   find('.qnote button').hidden=!login
@@ -480,15 +493,15 @@ document.getElementById('btn-clear').onclick=()=>{
 // ─── Прогресс (per-row) ────────────────────────────────────────────────────
 let activeEntry=null, currentFileName='', currentBytes=0
 function setRowProgress(entry, percent){
-  if(!entry) return
   entry.percent=percent
-  entry.fill.style.width=percent+'%'
-  if(entry.state==='active') entry.meta.textContent=entry.source+' · '+percent+'%'
+  entry.fill.style.width=(percent??0)+'%'
+  if(percent===null) entry.track.removeAttribute('aria-valuenow')
+  else entry.track.setAttribute('aria-valuenow',String(percent))
+  if(entry.state==='active' && percent!==null) entry.meta.textContent=entry.source+' · '+percent+'%'
 }
 function parseProgress(text){
-  const m=text.match(/\[download\]\s+([\d.]+)%\s+of\s+~?\s*([\d.]+)(\w+)\s+at\s+([\d.]+\S+)\s+ETA\s+(\S+)/)
-  if(m) return { percent:parseFloat(m[1]), sizeVal:parseFloat(m[2]), sizeUnit:m[3], speed:m[4], eta:m[5] }
-  return null
+  const m=text.match(/^\[download\]\s+(\d+(?:\.\d+)?)%(?:\s+of\s+~?\s*(\d+(?:\.\d+)?)([KMGT]?i?B))?/i)
+  return m ? {percent:Math.min(100,Math.round(Number(m[1]))),bytes:m[2]?toBytes(Number(m[2]),m[3]):null} : null
 }
 function toBytes(val,unit){ const u={B:1,KiB:1024,MiB:1048576,GiB:1073741824,KB:1000,MB:1e6,GB:1e9}; return val*(u[unit]||0) }
 function extractFileName(text){
@@ -574,7 +587,8 @@ desktop.on('queue-started', ()=>{ tipShown=false;vimeoTip.hidden=true })
 desktop.on('queue-item-start', (e,{index,itemId})=>{
   activeEntry=activeQueue[index]
   if(activeEntry){
-    activeEntry.itemId=itemId; activeEntry.percent=0; activeEntry.stopFailed=false
+    activeEntry.itemId=itemId; activeEntry.stopFailed=false
+    setRowProgress(activeEntry,null)
     setRowState(activeEntry,'active')
   }
 })
@@ -590,7 +604,7 @@ desktop.on('queue-progress', (e,{index,text})=>{
   if(!activeEntry || activeEntry!==activeQueue[index]) return
   const name=extractFileName(text); if(name) currentFileName=name
   const p=parseProgress(text)
-  if(p){ setRowProgress(activeEntry, Math.round(p.percent)); currentBytes=toBytes(p.sizeVal,p.sizeUnit) }
+  if(p){ setRowProgress(activeEntry,p.percent); if(p.bytes!==null) currentBytes=p.bytes }
   if(text.includes('[Merger]')) setRowProgress(activeEntry,100)
 })
 
@@ -684,8 +698,12 @@ document.getElementById('btn-history-clear').addEventListener('click', ()=>{
 
 // ─── Легалы / release notes ────────────────────────────────────────────────
 function openDoc(key){
-  if(key==='release'){showText('Downloadash 2.0',t('release-text'));return}
   const text=desktop.readDocument(key)
+  if(key==='release' && text){
+    const sections=text.split(/^#{1,2} Downloadash[^\n]*\n/gm)
+    showText(t('about-release')+' · '+desktop.version,sections[lang==='en'?2:1]?.trim() || text)
+    return
+  }
   showText(t('about-'+key),text || (lang==='ru'?'Не удалось открыть документ.':'Could not open the document.'))
 }
 document.querySelectorAll('[data-doc]').forEach(el=> el.addEventListener('click', ()=> openDoc(el.dataset.doc)))
@@ -698,11 +716,23 @@ document.getElementById('doc-overlay').addEventListener('click', (e)=>{ if(e.tar
 document.getElementById('about-version').textContent=desktop.version
 
 // ─── Онбординг ─────────────────────────────────────────────────────────────
-document.getElementById('btn-help').onclick=()=>showText(t('help-title'),t('help-body'))
-function showText(title,body){
-  document.getElementById('doc-title').textContent=title
-  document.getElementById('doc-body').textContent=body
+const guide=document.getElementById('download-guide')
+document.getElementById('btn-help').onclick=()=>{
+  for(const img of guide.querySelectorAll('img')) img.src='guide/'+lang+'-'+theme+'-'+img.dataset.step+'.png'
+  guide.hidden=false
+  document.getElementById('doc-body').hidden=true
+  document.getElementById('doc-title').textContent=t('help-title')
   document.getElementById('doc-overlay').showModal()
+  guide.scrollTop=0
+}
+function showText(title,body){
+  guide.hidden=true
+  document.getElementById('doc-title').textContent=title
+  const content=document.getElementById('doc-body')
+  content.hidden=false
+  content.textContent=body
+  document.getElementById('doc-overlay').showModal()
+  content.scrollTop=0
 }
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.getElementById('vimeo-tip').hidden=true}})
 // ─── Обновления приложения ─────────────────────────────────────────────────

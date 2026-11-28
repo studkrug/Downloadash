@@ -77,6 +77,15 @@ app.whenReady().then(async () => {
     const page = script => win.webContents.executeJavaScript(script, true)
     const click = selector => page('document.querySelector(' + JSON.stringify(selector) + ').click()')
     const readText = selector => page('document.querySelector(' + JSON.stringify(selector) + ').textContent')
+    async function capture(selector, name) {
+      if (!process.env.DOWNLOADASH_QA_CAPTURES) return
+      await page(`Promise.all([...document.querySelectorAll(${JSON.stringify(selector)}+' img')].filter(img=>img.currentSrc).map(img=>img.decode())).then(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))`)
+      const rect = await page(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`)
+      const bounds = {x:Math.floor(rect.x),y:Math.floor(rect.y),width:Math.ceil(rect.width),height:Math.ceil(rect.height)}
+      const pic = await win.webContents.capturePage(bounds,{stayHidden:true})
+      assert.ok(!pic.isEmpty())
+      fs.writeFileSync(path.join(process.env.DOWNLOADASH_QA_CAPTURES,name+'.png'),pic.toPNG())
+    }
     const signal = (channel, payload) => win.webContents.send(channel, payload)
     const matching = name => calls.filter(call => call.name === name)
     const importLinks = async urls => {
@@ -167,9 +176,23 @@ app.whenReady().then(async () => {
       }))
     ])
 
+    const cardHeight=await page("document.querySelector('.qrow').getBoundingClientRect().height")
     signal('queue-started')
     signal('queue-item-start', { index: 0, itemId: 101 })
     await until(() => page("!!document.querySelector('.st-active')"), 'No active card')
+    assert.equal(await page("document.querySelector('.st-active .qtrack').hasAttribute('aria-valuenow')"),false)
+    for(const percent of [0,64,100]){
+      signal('queue-progress',{index:0,text:'[download] '+percent+'% of 2.00MiB'})
+      await until(()=>page("document.querySelector('.st-active .qtrack').getAttribute('aria-valuenow')").then(n=>n===String(percent)),'Missing download percentage')
+      assert.equal(await page(`(() => {
+        const row=document.querySelector('.st-active')
+        const r=row.getBoundingClientRect(), track=row.querySelector('.qtrack').getBoundingClientRect(), fill=row.querySelector('.qfill').getBoundingClientRect()
+        return Math.abs(r.left-track.left)<1 && Math.abs(r.right-track.right)<1 && Math.abs(r.bottom-track.bottom)<1 &&
+          Math.abs(r.height-${cardHeight})<1 && Math.abs(fill.width-track.width*${percent}/100)<1 &&
+          row.querySelector('.qmeta').textContent.includes('${percent}%')
+      })()`),true)
+      if(percent===64) await capture('.st-active','progress-ru-dark')
+    }
     await click('.st-active .qslot')
     await click('.qrow .qslot')
     await until(() => matching('cancel-download').length > 0, 'No cancellation request')
@@ -196,6 +219,16 @@ app.whenReady().then(async () => {
     assert.equal(await page("document.querySelector('.st-done .file-grip').draggable"), true)
     assert.equal(await page("document.querySelector('.st-cancelled .file-grip').draggable"), false)
     assert.equal(await page("document.querySelector('.st-done .qslot').draggable"), false)
+    assert.equal(await page("[...document.querySelectorAll('.qprogress')].every(el=>el.hidden)"),true)
+    const removeFits=()=>page(`(() => {
+      const row=document.querySelector('.st-done')
+      const x=row.querySelector('.remove-link').getBoundingClientRect(), a=row.querySelector('.qslot').getBoundingClientRect(), r=row.getBoundingClientRect()
+      const action=row.querySelector('.qslot'), label=document.createRange()
+      label.selectNodeContents(action)
+      return label.getClientRects().length===1 && action.scrollWidth<=action.clientWidth && x.width>=28 && x.height>=28 && x.left>=a.right+6 && r.right-x.right>=10 && r.bottom>=x.bottom && x.top>=r.top+8
+    })()`)
+    assert.equal(await removeFits(),true)
+    await capture('.st-done','completed-ru-dark')
     const dragTitle = () => page("document.querySelector('.st-done .qtitle').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true}))")
     assert.equal(await dragTitle(), false)
     await until(() => matching('drag-download').length === 1, 'File drag did not start')
@@ -247,9 +280,38 @@ app.whenReady().then(async () => {
     await until(()=>readText('#queue-status').then(text=>text==='Download cancelled'),'No cancellation status')
     assert.equal(await page('testNotices.length'),2)
     await click('.rail-btn[data-screen=about]')
+    for(const [language,theme] of [['ru','dark'],['en','light']]){
+      await click('[data-lang='+language+']')
+      await click('[data-theme-val='+theme+']')
+      await click('#btn-help')
+      await until(()=>page(`[...document.querySelectorAll('#download-guide img')].every(img=>img.complete && img.naturalWidth>0 && img.src.includes('/${language}-${theme}-'))`),'Guide images did not load')
+      assert.equal(await page("document.querySelector('#doc-overlay').open && document.querySelectorAll('#download-guide li').length===4"),true)
+      assert.equal(await readText('#download-guide h3'),language==='ru'?'Добавьте ссылки':'Add your links')
+      await capture('#doc-overlay','guide-'+language+'-'+theme)
+      await click('#doc-close')
+      await click('[data-doc=release]')
+      const title=await readText('#doc-title')
+      assert.ok(title.includes(await readText('#about-version')))
+      assert.match(await readText('#doc-body'),language==='ru'?/пошаговая инструкция/:/illustrated guide/)
+      assert.equal(await page("document.querySelector('#download-guide').hidden"),true)
+      await click('#doc-close')
+    }
+    win.setContentSize(800,600)
+    await until(()=>page('innerWidth===800'),'Compact help size did not apply')
     await click('#btn-help')
-    assert.equal(await page("document.querySelector('#doc-overlay').open"),true)
+    assert.equal(await page(`(() => {
+      const guide=document.querySelector('#download-guide')
+      guide.scrollTop=guide.scrollHeight
+      const bottom=guide.lastElementChild.getBoundingClientRect().bottom
+      return bottom<=innerHeight && guide.scrollWidth===guide.clientWidth && document.querySelector('#doc-close').getBoundingClientRect().top>=0
+    })()`),true)
     await click('#doc-close')
+    await click('.rail-btn[data-screen=home]')
+    assert.equal(await removeFits(),true)
+    await click('[data-lang=ru]')
+    assert.equal(await removeFits(),true)
+    await click('.st-done .remove-link')
+    assert.equal(await page("document.querySelectorAll('.qrow').length"),15)
     await click('.rail-btn[data-screen=history]')
     await click('#btn-history-clear')
     assert.equal(await readText('#history-ok'), '0')
