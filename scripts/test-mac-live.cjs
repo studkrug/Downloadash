@@ -77,8 +77,8 @@ async function run() {
       await wait("document.querySelector('#queue-count').innerText==='1'")
       return {results,addedToQueue:true}
     }
-    const audioOnly = scenario === 'vk-mp3'
-    const source = sources[audioOnly || scenario === 'cancel' || scenario === 'finder' ? 'vk' : scenario]
+    const audioOnly = scenario === 'vk-mp3' || scenario === 'bitrate'
+    const source = sources[audioOnly || ['cancel','finder','quality'].includes(scenario) ? 'vk' : scenario]
     assert.ok(source)
     await ui(`window.qaErrors=[];window.downloadash.on('queue-progress',(_,v)=>{
       if(v.text && /error:|sign in|http error|not available|blocked/i.test(v.text))
@@ -89,6 +89,14 @@ async function run() {
     await click('#queue-add')
     await wait("!!document.querySelector('.qrow.st-queued .qslot')")
     if (audioOnly) await click('.qrow [data-mode=audio]')
+    let requested
+    if(scenario==='quality' || scenario==='bitrate'){
+      requested=scenario==='bitrate'?128:await wait(`(() => {
+        const options=[...document.querySelectorAll('.qrow .quality-field option')].filter(o=>Number(o.value)>0 && !o.text.includes('?'))
+        return Number(options.at(-1)?.value) || 0
+      })()`,35)
+      await ui(`{const s=document.querySelector('.qrow .quality-field select');s.value=${JSON.stringify(String(requested))};s.dispatchEvent(new Event('change',{bubbles:true}));true}`)
+    }
     const started = Date.now()
     await click('.qrow .qslot')
     if (scenario === 'cancel') {
@@ -146,13 +154,18 @@ async function run() {
       return result
     }
     const tools=path.join(app,'Contents/Resources/bin')
-    const probe=JSON.parse(execFileSync(path.join(tools,'ffprobe'),['-v','error','-show_entries','stream=codec_type,codec_name:format=duration','-of','json',file]))
+    const probe=JSON.parse(execFileSync(path.join(tools,'ffprobe'),['-v','error','-show_entries','stream=codec_type,codec_name,width,height,bit_rate:format=duration','-of','json',file]))
     assert.ok(Number(probe.format.duration)>0)
     if (audioOnly) assert.ok(probe.streams.some(s=>s.codec_name==='mp3') && !probe.streams.some(s=>s.codec_type==='video'))
     else assert.ok(probe.streams.some(s=>s.codec_type==='video'))
+    if(scenario==='quality'){
+      const v=probe.streams.find(s=>s.codec_type==='video')
+      assert.equal(Math.min(v.width,v.height),requested)
+    }
+    if(scenario==='bitrate') assert.ok(Math.abs(Number(probe.streams[0].bit_rate)/1000-requested)<4)
     const streams=audioOnly ? ['-map','0:a:0'] : ['-map','0:v:0','-map','0:a?']
     execFileSync(path.join(tools,'ffmpeg'),['-nostdin','-v','error','-xerror','-i',file,...streams,'-f','null','-'],{timeout:25000})
-    return {bytes:(await fs.stat(file)).size,duration:probe.format.duration,streams:probe.streams}
+    return {bytes:(await fs.stat(file)).size,requested,duration:probe.format.duration,streams:probe.streams}
   } finally {
     if (ws.readyState===WebSocket.OPEN) {
       await ui("document.querySelector('.qrow.st-active .qslot,.qrow.st-retry-wait .qslot')?.click()").catch(()=>{})

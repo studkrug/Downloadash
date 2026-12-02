@@ -192,7 +192,7 @@ button:where(.add-link, .qslot, .remove-link, .btn-secondary, .mode-switch > but
 .qtitle, .qmeta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .qtitle { color: var(--ink); font-size: clamp(16px, 1.4vw, 20px); font-weight: 495; line-height: 1.55; letter-spacing: -.025em; }
 .qmeta { margin-top: 2px; color: var(--sub); font-size: clamp(12px, .94vw, 13.4px); font-weight: 370; }
-.row-options { display: grid; align-items: center; grid-template-columns: clamp(134px, 12vw, 173px) clamp(105px, 9.1vw, 131px) clamp(91px, 8.19vw, 118px); gap: var(--gap); }
+.row-options { display: grid; align-items: center; grid-template-columns: clamp(134px, 12vw, 173px) clamp(105px, 9.1vw, 131px) 108px clamp(91px, 8.19vw, 118px); gap: var(--gap); }
 .mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 39px; }
 .mode-switch button { display: flex; align-items: center; justify-content: center; gap: clamp(3px,.45vw,7px); padding-inline: 0; font-size: clamp(12px,.93vw,13.4px); font-weight: 460; line-height: 1; }
 .mode-switch svg { width: 16px; height: 16px; }
@@ -335,21 +335,21 @@ dialog::backdrop { background: #0007; }
 @media(max-width: 1230px) {
   .qrow { --gap: 10px; padding-inline: 13px; }
   .file-grip { gap: 12px; }
-  .row-options { grid-template-columns: clamp(133px,12vw,150px) clamp(102px,9vw,113px) 90px; }
+  .row-options { grid-template-columns: clamp(133px,12vw,150px) clamp(102px,9vw,113px) 103px 90px; }
 }
 @media(max-width: 1020px) {
   :root { --rail-w: 155px; --rail-pad: 10px; --pad: 22px; --btn-w: 150px; }
   .rail-foot { margin-left: 0; gap: 4px; }
   .rail-btn { gap: 8px; }
-  .row-options { grid-template-columns: 130px 102px 90px; gap: 7px; }
+  .row-options { grid-template-columns: 130px 102px 103px 90px; gap: 7px; }
   .qrow { --gap: 8px; padding-inline: 11px; }
   .cover { width: 62px; }
 }
-@media(max-width: 960px) {
+@media(max-width: 1080px) {
   .qrow { grid-template-columns: minmax(0,1fr) var(--btn-w) 28px; gap: 8px 12px; padding: 12px 15px; }
   .remove-link { grid-column: 3; }
   .file-grip { grid-column: 1; grid-row: 1; }
-  .row-options { grid-row: 2; grid-column: 1/-1; grid-template-columns: 151px 116px 1fr; gap: 14px; }
+  .row-options { grid-row: 2; grid-column: 1/-1; grid-template-columns: minmax(130px,151px) minmax(102px,116px) 108px minmax(84px,1fr); gap: 10px; }
   .qslot { grid-column: 2; grid-row: 1; }
   .final-mode { grid-column: 1/-1; grid-row: 2; flex-direction: row; justify-self: start; gap: 16px; min-width: 0; }
   .qtitle { font-size: 17px; }

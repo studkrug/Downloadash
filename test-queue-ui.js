@@ -272,7 +272,7 @@ app.whenReady().then(async () => {
     win.setContentSize(800,600)
     await until(()=>page('innerWidth===800'), 'Window did not resize')
     assert.equal(await page(`[...document.querySelectorAll('.qrow:first-child .mode-switch, .qrow:first-child .format-field, .qrow:first-child .qslot, #btn-folder')].every(el=>{
-      const r=el.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && r.width>0
+      const r=el.getBoundingClientRect(); return el.hidden || (r.left>=0 && r.right<=innerWidth && r.width>0)
     })`), true)
     win.setContentSize(1100,840)
     await until(()=>page('innerWidth===1100'), 'Window did not restore')
@@ -420,7 +420,7 @@ app.whenReady().then(async () => {
       const title=await readText('#doc-title')
       assert.ok(title.includes(await readText('#about-version')))
       const version=await readText('#about-version')
-      const prefix=process.platform==='darwin'?'MAC_NOTES_v':'RELEASE_NOTES_v'
+      const prefix=process.platform==='darwin' && fs.existsSync(path.join(appRoot,'MAC_NOTES_v'+version+'.md'))?'MAC_NOTES_v':'RELEASE_NOTES_v'
       const notes=fs.readFileSync(path.join(appRoot,prefix+version+'.md'),'utf8').split(/^## /m)
       assert.equal(notes.length,2)
       const expected=notes[language==='ru'?0:1].split('\n').slice(1).join('\n').trim()
@@ -490,7 +490,7 @@ app.whenReady().then(async () => {
     await importLinks([repeatedUrl, repeatedUrl])
     assert.equal(await page("document.querySelectorAll('.st-queued').length"),2,'Each repeated link must create a new card')
     signal('link-preview',{url:repeatedUrl,formats:['webm']})
-    await until(()=>page("[...document.querySelectorAll('.st-queued select')].every(select=>select.value==='webm')"),'Matching cards missed the shared preview')
+    await until(()=>page("[...document.querySelectorAll('.st-queued .format-field:not(.quality-field) select')].every(select=>select.value==='webm')"),'Matching cards missed the shared preview')
     await click('.qrow:nth-child(2) [data-mode=audio]')
     assert.equal(await page("document.querySelector('.qrow:nth-child(3) [data-mode=video]').getAttribute('aria-pressed')"),'true')
     const beforeRepeat = matching('download-queue').length
@@ -648,6 +648,32 @@ app.whenReady().then(async () => {
     await win.loadFile(path.join(appRoot,'index.html'))
     await until(()=>page("document.querySelector('#folder-display').textContent==='D:/fixture'"),'Ordinary restart')
     assert.ok(await page("!document.querySelector('#tour').open"))
+    await click('#finder-links')
+    const first='https://vk.com/video-42_901',second='https://vk.com/video-42_902'
+    await importLinks([first,second])
+    await until(()=>page("document.querySelectorAll('.qrow').length===2"),'Missing quality test cards')
+    const quality='.quality-field select'
+    const change=async(row,value)=>page(`{const s=document.querySelectorAll(${JSON.stringify(quality)})[${row}];
+      s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change',{bubbles:true}));true}`)
+    assert.ok(await page("document.querySelector('.quality-field select option[value=\"720\"]').text.includes('?')"))
+    await change(0,'720')
+    signal('link-preview',{url:first,formats:['h264'],levels:{auto:[1080,720,360],h264:[720,360],h265:[],webm:[]}})
+    await until(()=>page("document.querySelector('.quality-field select').options.length===3"),'Available resolutions not applied')
+    assert.equal(await page("document.querySelector('.quality-field select').value"),'720')
+    await click('.qrow:nth-child(2) [data-mode=audio]')
+    await change(1,'192')
+    if(process.env.DOWNLOADASH_QA_CAPTURES){
+      win.setContentSize(1024,900)
+      await until(()=>page('innerWidth===1024'),'Quality preview size')
+      await capture('#queue-list','card-quality')
+    }
+    const beforeQuality=matching('download-queue').length
+    await click('#btn-start')
+    await until(()=>matching('download-queue').length>beforeQuality,'Quality choices not submitted')
+    const qualityRows=matching('download-queue').at(-1).arg
+    assert.equal(qualityRows[0].exactResolution,720)
+    assert.equal(qualityRows[1].audioBitrate,192)
+    assert.equal(qualityRows[1].exactResolution,undefined)
     console.log('PASS Electron UI: downloads, search, queue, history, three-step install tour and ordinary restart.')
     app.exit(0)
   } catch (error) {

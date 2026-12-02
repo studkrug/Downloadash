@@ -5,7 +5,7 @@ const path = require('path')
 const fs = require('fs')
 const os = require('os')
 const { StringDecoder } = require('node:string_decoder')
-const { isSupportedUrl, isYouTubeUrl, normalizeOptions, availableFormats, buildArgs } = require('./download-args')
+const { isSupportedUrl, isYouTubeUrl, normalizeOptions, availableFormats, videoResolutions, variantName, buildArgs } = require('./download-args')
 const {isTikTokUrl, resolveTikTokUrl, classifyTikTokFailure, classifyPublicDownloadFailure, isRetryableDownloadFailure} = require('./tiktok.cjs')
 
 const IS_DEV = !app.isPackaged
@@ -422,9 +422,16 @@ async function getThumbnail(rawUrl, signal) {
 
 async function probeLink(url, signal) {
   // Projection avoids passing signed stream URLs, headers or full manifests to the renderer.
+  const tiktok = isTikTokUrl(url)
+  if (tiktok) {
+    const resolved = await resolveTikTokUrl(url, fetch, previewDeadline(signal,10000))
+    if (!resolved.url || signal.aborted) return null
+    url = resolved.url
+  }
   const args = [
     '--ignore-config', '--simulate', '--no-playlist', '--playlist-items', '1', '--no-cache-dir',
     '--socket-timeout', '6', '--retries', '0', '--extractor-retries', '0', '--encoding', 'utf-8',
+    ...(tiktok ? ['--no-plugin-dirs','--plugin-dirs',TIKTOK_PLUGINS,'--use-extractors','DownloadashTikTok','-f','downloadash-save'] : []),
     '--print', '%(.{title,thumbnail})j', '--print', '%(formats.:.{vcodec,acodec,ext,width,height,has_drm})j', '--', url
   ]
   const output = await readYtdlpOutput(args, signal, 18000)
@@ -590,7 +597,7 @@ function cancelLinkPreviews(sender, cardId) {
   }
 }
 async function getLinkInfo(url, quality, sender, cardId) {
-  if (closingPreviewOwners.has(sender) || sender.isDestroyed() || !isSupportedUrl(url) || isTikTokUrl(url)) return emptyInfo
+  if (closingPreviewOwners.has(sender) || sender.isDestroyed() || !isSupportedUrl(url)) return emptyInfo
   const key = JSON.stringify([url, quality])
   const cached = infoCache.get(key)
   if (cached?.expires > Date.now()) return cached.info
@@ -635,14 +642,16 @@ async function getLinkInfo(url, quality, sender, cardId) {
       const metadata = await probeLink(url, signal)
       if (signal.aborted) return emptyInfo
       const formats = availableFormats(metadata?.formats, quality)
+      const levels = videoResolutions(metadata?.formats)
+      const qualityInfo = levels.auto.length ? {levels} : {}
       const audioHint = onlySilentFormats(metadata?.formats) ? {hasAudio:false} : {}
       const titleFromProbe = cleanTitle(metadata?.title)
-      publish({title:titleFromProbe, formats, ...audioHint})
+      publish({title:titleFromProbe, formats, ...audioHint, ...qualityInfo})
       const fallback = titleFromProbe && metadata?.thumbnail ? null : await embed
       const title = titleFromProbe || fallback?.title || ''
       const thumbnail = await cover(metadata?.thumbnail || fallback?.thumbnail)
       if (signal.aborted) return emptyInfo
-      const info = {title, thumbnail, formats, ...audioHint}
+      const info = {title, thumbnail, formats, ...audioHint, ...qualityInfo}
       if (infoCache.size >= 32) infoCache.delete(infoCache.keys().next().value)
       infoCache.set(key, {info, expires: Date.now() + (metadata ? 300000 : 15000)})
       return info
@@ -677,16 +686,23 @@ async function getMediaFile(directory, filename) {
   }
 }
 
-async function checkDownloadedMedia(item, media, audioOnly, fresh) {
+async function checkDownloadedMedia(item, media, audioOnly, fresh, exactResolution) {
   const args = ['-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', '-abort_on', 'empty_output_stream',
     '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,avi,flv,live_flv,ogg,mpegts,mpeg,mpegvideo,asf,mp3,aac,flac,wav,aiff,caf',
     '-i', media.file, '-map', audioOnly ? '0:a:0' : '0:V:0']
   // Decode one frame after a fresh transfer and the entire stream when reusing an existing file.
   if (fresh) args.push(audioOnly ? '-frames:a' : '-frames:v', '1')
   else if (!audioOnly) args.push('-map', '0:a:0?')
-  args.push('-f', 'null', '-')
-  const proc = spawn(FFMPEG, args, { detached: IS_MAC, windowsHide: true, stdio: audioOnly ? ['ignore','ignore','pipe'] : 'ignore' })
+  if (exactResolution) args.push('-c:v', 'wrapped_avframe', '-f', 'framecrc', '-')
+  else args.push('-f', 'null', '-')
+  const proc = spawn(FFMPEG, args, { detached: IS_MAC, windowsHide: true,
+    stdio:['ignore',exactResolution?'pipe':'ignore',audioOnly?'pipe':'ignore'] })
   item.proc = proc
+  let actualResolution
+  const flushDimensions = exactResolution && readLines(proc.stdout, line=>{
+    const match = /^#dimensions 0:\s*(\d+)x(\d+)/.exec(line)
+    if(match) actualResolution=Math.min(Number(match[1]),Number(match[2]))
+  })
   let missingAudio = false
   const flush = audioOnly && readLines(proc.stderr, line => {
     if (/^Stream map .* matches no streams\./.test(line)) missingAudio = true
@@ -696,6 +712,8 @@ async function checkDownloadedMedia(item, media, audioOnly, fresh) {
       proc.once('error', reject)
       proc.once('close', code => {
         if (flush) flush()
+        if (flushDimensions) flushDimensions()
+        if (code===0 && exactResolution && actualResolution!==exactResolution) return resolve('wrong-resolution')
         resolve(code === 0 ? 'readable' : missingAudio ? 'missing-audio' : 'unreadable')
       })
     })
@@ -848,11 +866,11 @@ async function downloadWithSession(event, item, url, options, jar) {
     url = resolved.url
   }
   if (!fs.existsSync(downloadPath)) fs.mkdirSync(downloadPath, { recursive: true })
-  if (!options.audioOnly) return downloadMedia(event,item,url,options,jar,tiktok,downloadPath)
+  if (!options.audioOnly && !options.exactResolution) return downloadMedia(event,item,url,options,jar,tiktok,downloadPath)
 
   // ExtractAudio may remove its input, even when yt-dlp reused a pre-existing file.
   const root = await fs.promises.realpath(downloadPath)
-  const stage = await fs.promises.mkdtemp(path.join(root,'.downloadash-audio-'))
+  const stage = await fs.promises.mkdtemp(path.join(root,options.audioOnly?'.downloadash-audio-':'.downloadash-video-'))
   try {
     return await downloadMedia(event,item,url,options,jar,tiktok,stage)
   } finally {
@@ -861,7 +879,7 @@ async function downloadWithSession(event, item, url, options, jar) {
         await fs.promises.rm(stage,{recursive:true,force:true,maxRetries:3})
       }
     } catch {
-      event.reply('queue-progress', { index:item.index, text:'[warning] Could not clear temporary audio files: '+stage+'\n' })
+      event.reply('queue-progress', { index:item.index, text:'[warning] Could not clear temporary media files: '+stage+'\n' })
     }
   }
 }
@@ -894,7 +912,7 @@ function moveAudioExclusively(source, destination, isCancelled) {
   })
 }
 
-async function publishAudioFile(media, directory, isCancelled) {
+async function publishMediaFile(media, directory, isCancelled) {
   const destination = path.join(path.dirname(media.root),path.basename(media.file))
   let outcome = 'linked', handle
   try {
@@ -942,7 +960,7 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
   if (!withCookies) progress('[info] No cookies — trying without auth...\n')
 
   while (true) {
-    const variant = options.audioOnly ? options.audioFormat : tiktok ? 'tiktok' : format + '-' + options.quality
+    const variant = variantName({...options,format},tiktok)
     const videoKey = tiktok ? new URL(url).pathname.split('/').at(-1) : url
     const outputKey = JSON.stringify([path.resolve(downloadPath).toLowerCase(), videoKey, variant])
     const outputTemplate = await nextCopyTemplate(item.owner, outputKey, downloadPath)
@@ -959,7 +977,8 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
         '--print','post_process:'+audioSourcePrefix+'%(filepath)j'
       ] : []),
       '--print', 'after_move:' + filePrefix + '%(.{title,filepath,__real_download})j',
-      ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath:workingDirectory, outputTemplate, pluginDir:TIKTOK_PLUGINS})
+      ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath:workingDirectory,
+        subtitlePath:options.exactResolution ? downloadPath : undefined, outputTemplate, pluginDir:TIKTOK_PLUGINS})
     ]
     const proc = spawnDownloader(args, { env })
     item.proc = proc
@@ -1070,17 +1089,21 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
       let media = await getMediaFile(workingDirectory, finalPath)
       if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
       if (media) {
-        let readable = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, fresh) === 'readable'
+        const verified = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, fresh, options.exactResolution)
+        if(verified==='wrong-resolution'){ item.reason='resolution-unavailable'; return 'error' }
+        let readable = verified === 'readable'
         if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
-        if (options.audioOnly) {
-          if (!readable || path.extname(media.file).slice(1).toLowerCase() !== options.audioFormat) return 'error'
-          const published = await publishAudioFile(media,downloadPath,() => exitAfterQueue || item.cancelBeforeStart)
+        if (options.audioOnly || options.exactResolution) {
+          if (!readable || (options.audioOnly && path.extname(media.file).slice(1).toLowerCase() !== options.audioFormat)) return 'error'
+          const published = await publishMediaFile(media,downloadPath,() => exitAfterQueue || item.cancelBeforeStart)
           if (published.cancelled) return 'cancelled'
           media = published.media
           if (!media) return 'error'
           if (published.existing) {
             if (exitAfterQueue || item.cancelBeforeStart) return 'cancelled'
-            readable = media.bytes > 0 && await checkDownloadedMedia(item,media,true,false) === 'readable'
+            const existing = media.bytes > 0 && await checkDownloadedMedia(item,media,options.audioOnly,false,options.exactResolution)
+            if(existing==='wrong-resolution'){item.reason='resolution-unavailable'; return 'error'}
+            readable = existing==='readable'
             if (!sameMedia(media,await getMediaFile(downloadPath,media.file))) readable = false
             if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
           }
@@ -1131,6 +1154,10 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
       format = 'auto'
       progress('[info] Preferred format unavailable. Using automatic format selection.\n')
       continue
+    }
+    if (options.exactResolution && /requested format is not available/i.test(output)) {
+      item.reason = 'resolution-unavailable'
+      return 'error'
     }
     item.reason = classifyPublicDownloadFailure(output)
     item.autoRetryEligible = retryable

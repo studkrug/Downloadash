@@ -660,6 +660,28 @@ test('a missing folder reports the native open failure', async () => {
   assert.equal(await harness().openFolder(),true)
 })
 
+test('exact video resolution is checked against decoded frames before publishing the file',
+  {skip: !fs.existsSync(path.join(__dirname,'bin','yt-dlp.exe'))}, async t=>{
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'downloadash-exact-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true,maxRetries:4}))
+  const folder=path.join(root,'saved'), clip=path.join(root,'sample.mp4'), info=path.join(root,'source.json')
+  fs.mkdirSync(folder)
+  require('node:child_process').execFileSync(path.join(__dirname,'bin/ffmpeg.exe'),
+    ['-v','error','-f','lavfi','-i','color=s=144x256:r=10','-t','0.4','-c:v','libx264',clip])
+  for (const n of [720,144]){
+    const url='https://vk.com/video-42_901'
+    fs.writeFileSync(info,JSON.stringify({id:'901',title:'portrait',extractor:'vk',extractor_key:'VK',webpage_url:url,
+      subtitles:{en:[{ext:'srt',data:'1\n00:00:00,000 --> 00:00:00,200\nCaption\n'}]},
+      formats:[{format_id:'sample',url:require('node:url').pathToFileURL(clip).href,ext:'mp4',vcodec:'avc1',acodec:'none',width:n,height:n*2}]}))
+    const q=harness({localInfo:info,settings:{downloadPath:folder}})
+    await q.start([{url,format:'auto',exactResolution:n,subtitles:n===144}])
+    const result=q.data('queue-item-done')[0]
+    assert.equal(result.result,n===144?'done':'error',JSON.stringify(result))
+    if(n===720) assert.equal(result.reason,'resolution-unavailable')
+    assert.deepEqual(fs.readdirSync(folder).sort(),n===144?['portrait [901] [auto-144p].en.srt','portrait [901] [auto-144p].mp4']:[])
+  }
+})
+
 test('audio from an earlier session is validated before fetching media, without overwriting duplicates or damaged files',
   {skip:!fs.existsSync(path.join(__dirname,'bin','yt-dlp.exe'))}, async t => {
   const {execFileSync} = require('node:child_process')

@@ -6,6 +6,15 @@ const { isYouTubeUrl, isInstagramUrl, isSupportedUrl, availableFormats, buildArg
 const ctx = { ffmpeg: 'ffmpeg', cookiesPath: 'C:/cookies.txt', downloadPath: 'C:/dl' }
 const S = { quality: 'best', format: 'h264' }
 let n = 0
+const {videoResolutions} = require('./download-args')
+const levels = videoResolutions([
+  {width:1080,height:1920,vcodec:'avc1',acodec:'none'},
+  {width:1280,height:720,vcodec:'vp9',acodec:'opus'},
+  {width:1920,height:1080,vcodec:'none',acodec:'aac'},
+  {width:1080,height:1920,vcodec:'avc1',acodec:'aac',has_drm:true},
+  {width:2560,height:1440,vcodec:'avc1',ext:'mhtml'}])
+ok('resolution menu follows source, orientation, audio compatibility and codec',
+  levels.auto.join() === '1080,720' && levels.h264.join() === '1080' && levels.webm.join() === '720')
 function ok(name, cond) { assert.ok(cond, 'FAIL: ' + name); n++; console.log('  ok:', name) }
 
 // isInstagramUrl
@@ -103,11 +112,11 @@ if (process.argv.includes('--media')) {
     ext:path.extname(file).slice(1),vcodec,acodec,width:64,height:64
   })
   const subtitle = [{ext:'vtt',data:'WEBVTT\n\n00:00:00.000 --> 00:00:00.250\nTest caption\n'}]
-  function sample(id,formats,format,subtitles=false,quality='best') {
+  function sample(id,formats,format,subtitles=false,quality='best',options={}) {
     const url='https://vk.com/video-1_'+id
     const info={id,title:id,extractor:'vk',extractor_key:'VK',webpage_url:url,formats,
       subtitles:subtitles?{'en-US':subtitle,'ru-RU':subtitle}:{}}
-    const args=buildArgs(url,false,{format,subtitles,quality},{ffmpeg,downloadPath:dir})
+    const args=buildArgs(url,false,{format,subtitles,quality,...options},{ffmpeg,downloadPath:dir,pluginDir:path.resolve(__dirname,'plugins')})
     // Only the extractor input is replaced. The streams and postprocessing are real.
     return spawnSync(ytdlp,['--enable-file-urls','--no-cache-dir','--load-info-json','-',...args.slice(0,-2)],
       {...cwd,input:JSON.stringify(info)})
@@ -122,6 +131,25 @@ if (process.argv.includes('--media')) {
     const sound=track('sound.webm','vp9','opus')
     ff(['-f','lavfi','-i','color=blue:size=144x256:rate=4','-t','0.5','-c:v','libx264','-an','small.mp4'])
     const smallPortrait={...track('small.mp4','avc1','none'),width:144,height:256}
+    const exact=sample('exact',[avc,smallPortrait],'h264',false,'best',{exactResolution:144})
+    assert.equal(exact.status,0,exact.stderr)
+    assert.match(ff(['-i','exact [exact] [h264-144p].mp4','-map','0:v','-frames:v','1','-f','framemd5','-']),/144x256/)
+    const missing=sample('missing',[avc,smallPortrait],'auto',false,'best',{exactResolution:720})
+    assert.notEqual(missing.status,0)
+    assert.match(missing.stderr,/format is not available/i)
+    for(const [ext,codec] of [['mp3','libmp3lame'],['m4a','aac']]){
+      const original='tone.'+ext
+      ff(['-f','lavfi','-i','anoisesrc=color=pink:r=48000','-t','3','-c:a',codec,'-b:a','64k',original])
+      for(const rate of [128,256]){
+        const converted=sample('sound-'+ext,[track(original,'none',ext==='m4a'?'aac':'mp3')],'auto',false,'best',
+          {audioOnly:true,audioFormat:ext,audioBitrate:rate})
+        assert.equal(converted.status,0,converted.stderr)
+        const file=path.join(dir,'sound-'+ext+' [sound-'+ext+'] ['+ext+'-'+rate+'k].'+ext)
+        const kbits=fs.statSync(file).size*8/3/1000
+        assert.ok(Math.abs(kbits-rate)<rate*0.2,'Unexpected output bitrate '+kbits+' for '+file)
+        ff(['-i',file,'-map','0:a','-f','null','-'])
+      }
+    }
     for (const [width,height] of [[480,854],[854,480],[720,1280]]) {
       const name='shape-'+width+'-'+height+'.mp4'
       ff(['-f','lavfi','-i','color=blue:size='+width+'x'+height+':rate=4','-t','0.5','-c:v','libx264','-an',name])

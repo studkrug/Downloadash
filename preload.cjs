@@ -32,7 +32,12 @@ contextBridge.exposeInMainWorld('downloadash', {
     if(key==='release'){
       const prefix = process.platform === 'darwin' ? 'MAC_NOTES_v' : 'RELEASE_NOTES_v'
       try { return fs.readFileSync(path.join(__dirname,prefix+version+'.md'),'utf8') }
-      catch { return '' }
+      catch {
+        if(process.platform==='darwin'){
+          try { return fs.readFileSync(path.join(__dirname,'RELEASE_NOTES_v'+version+'.md'),'utf8') } catch {}
+        }
+        return ''
+      }
     }
     if(!documents.has(key)) return ''
     try { return fs.readFileSync(path.join(__dirname,'legal',documents.get(key)),'utf8') }

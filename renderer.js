@@ -5,6 +5,10 @@ const fileManagerEn = desktop.platform === 'darwin' ? 'Finder' : 'File Explorer'
 // ─── i18n ────────────────────────────────────────────────────────────────
 const T = {
   ru: {
+    'resolution-label':'Разрешение видео','quality-auto':'Авто','quality-up-to':'До','quality-original':'Исходное',
+    'quality-pending':'Варианты пока не подтверждены источником','quality-confirmed':'Доступно для выбранного формата',
+    'quality-missing':'нет у источника','bitrate-label':'Битрейт выходного файла','bitrate-unit':'кбит/с',
+    'resolution-unavailable':'Выбранного разрешения нет для этого формата. Выберите другое разрешение или «Авто».',
     "paste-links": "Введите название песни, исполнителя или тему видео",
     'finder-mode':'Способ добавления','mode-search':'Поиск на YouTube','mode-links':'Вставить ссылку','link-hint':'Вставьте ссылку или список ссылок','try-search':'Найти «Кино — Кукушка»',
     'example-query':'Кино — Кукушка','tour-title':'Как пользоваться','tour-welcome':'Знакомство с Downloadash',
@@ -66,7 +70,7 @@ const T = {
     "guide-add": "Найдите видео или вставьте ссылку",
     "guide-add-body": "Введите название песни или видео и нажмите Enter. У нужного ролика нажмите «В очередь». Готовые ссылки можно вставлять по одной или списком.",
     "guide-format": "Выберите формат",
-    "guide-format-body": "Видео выбрано сразу. Рядом можно выбрать формат и включить субтитры, если они есть у ролика. Для звука выберите «Аудио», затем MP3, M4A или WAV.",
+    "guide-format-body": "Выберите формат и разрешение ролика. Знак вопроса у размера означает, что сайт ещё не подтвердил его доступность. В режиме «Аудио» у MP3 и M4A можно выбрать битрейт. WAV сохраняется без сжатия.",
     "guide-download": "Начните загрузку",
     "guide-download-body": "Нажмите «Скачать» у ролика или «Скачать всё» над очередью. Процент и зелёная полоска покажут ход загрузки. «Отменить» остановит только этот ролик.",
     "guide-file": "Заберите файл",
@@ -105,6 +109,10 @@ const T = {
     'update-ready':'Обновление готово. Нажмите, чтобы установить.','update-failed':'Обновление недоступно. Нажмите, чтобы повторить.',
   },
   en: {
+    'resolution-label':'Video resolution','quality-auto':'Auto','quality-up-to':'Up to','quality-original':'Original',
+    'quality-pending':'Source has not confirmed these resolutions yet','quality-confirmed':'Available for the selected format',
+    'quality-missing':'unavailable','bitrate-label':'Output bitrate','bitrate-unit':'kbps',
+    'resolution-unavailable':'This resolution is unavailable for the selected format. Choose another resolution or Auto.',
     "paste-links": "Type a song title, artist, or video topic",
     'finder-mode':'How to add a video','mode-search':'Search YouTube','mode-links':'Paste a link','link-hint':'Paste a link or a list of links','try-search':'Search for “David Bowie — Heroes”',
     'example-query':'David Bowie — Heroes','tour-title':'Quick tour','tour-welcome':'Welcome to Downloadash',
@@ -166,7 +174,7 @@ const T = {
     "guide-add": "Find a video or paste a link",
     "guide-add-body": "Type a song or video title and press Enter. Choose Add to queue next to a result. You can also paste one link or a list of links.",
     "guide-format": "Choose a format",
-    "guide-format-body": "Video is selected by default. Pick a format and turn on subtitles if the video has them. For sound only, choose Audio, then MP3, M4A or WAV.",
+    "guide-format-body": "Choose a video format and resolution. A question mark means the site has yet to confirm that size. In Audio mode, choose a bitrate for MP3 or M4A. WAV uses uncompressed PCM.",
     "guide-download": "Start the download",
     "guide-download-body": "Choose Download on a card or Download all above the queue. The percentage and green bar show progress. Cancel stops only that item.",
     "guide-file": "Use the file",
@@ -417,7 +425,7 @@ function queueTitle(heading,delay){
 function placePicker(select){
   const rect=select.getBoundingClientRect()
   const edge=8, gap=4
-  const width=Math.min(innerWidth-2*edge,Math.max(rect.width,144))
+  const width=Math.min(innerWidth-2*edge,Math.max(rect.width,select.closest('.quality-field')?205:144))
   const desired=select.options.length*31+10
   const below=innerHeight-edge-rect.bottom-gap, above=rect.top-gap-edge
   const up=below<desired && above>below
@@ -445,6 +453,43 @@ function updateHeading(entry){
   if(tipOwner===entry.heading && titleTip.matches(':popover-open')) titleTip.textContent=label
 }
 
+function renderCardQuality(entry){
+  const select=entry.qualitySelect
+  const audio=entry.audioOnly
+  const fixed=audio ? entry.audioFormat==='wav' : entry.tiktok
+  select.parentElement.hidden=audio && fixed
+  const known=entry.levels?.[entry.format]
+  const selected=audio ? entry.audioBitrate : entry.exactResolution
+  const unconfirmed=!audio && !fixed && !known
+  const values=audio ? [128,192,256,320] : fixed ? [] : known || [2160,1440,1080,720,480,360,240,144]
+  const options=[...values]
+  if(selected && !options.includes(selected)) options.unshift(selected)
+  const cap=document.getElementById('quality-select').value||'best'
+  const autoLabel=!audio && fixed ? (known?.length ? known[0]+'p' : t('quality-original')) :
+    !audio && cap!=='best' ? t('quality-up-to')+' '+cap+'p' : t('quality-auto')
+  const key=[lang,audio,fixed,unconfirmed,autoLabel,options.join(','),known && selected && !known.includes(selected)?selected:''].join('/')
+  if(select.dataset.options!==key){
+    const wasOpen=select.matches(':open')
+    const focusValue=wasOpen ? document.activeElement.value : null
+    select.replaceChildren(new Option(autoLabel,'0'),...options.map(n=>{
+      const suffix=audio ? ' '+t('bitrate-unit') : 'p'
+      const label=String(n)+suffix+(unconfirmed?' ?':!audio && known && !known.includes(n)?' · '+t('quality-missing'):'')
+      return new Option(label,String(n))
+    }))
+    select.dataset.options=key
+    if(wasOpen){
+      select.value=String(selected)
+      placePicker(select)
+      const focused=[...select.options].find(option=>option.value===focusValue)||select.selectedOptions[0]
+      focused?.focus({preventScroll:true})
+    }
+  }
+  select.value=String(selected)
+  select.disabled=uiBusy || fixed || !options.length
+  select.setAttribute('aria-label',t(audio?'bitrate-label':'resolution-label'))
+  select.title=t(audio?'bitrate-label':fixed?'tt-format':unconfirmed?'quality-pending':'quality-confirmed')
+}
+
 function renderFormats(entry){
   const select=entry.select
   const ids=entry.audioOnly?Object.keys(audioLabels):entry.formats
@@ -467,6 +512,7 @@ function renderFormats(entry){
   select.setAttribute('aria-label',t(entry.audioOnly?'audio-format':'video-format'))
   entry.el.querySelector('.subs').hidden=entry.audioOnly||entry.tiktok
   entry.el.querySelector('.format-note').hidden=!entry.audioOnly||entry.audioFormat!=='wav'
+  renderCardQuality(entry)
 }
 
 function applyCardPreview(entry, info){
@@ -481,8 +527,13 @@ function applyCardPreview(entry, info){
     }
   }
   if(Array.isArray(info.formats)){
-    entry.available=Object.keys(videoLabels).filter(id=>info.formats.includes(id))
-    if(!activeQueue.includes(entry)) applyAvailableFormats(entry)
+    if(info.levels?.auto?.length) entry.levels=info.levels
+    entry.available=entry.tiktok ? ['auto'] : entry.levels ? ['auto',...Object.keys(videoLabels).filter(id=>entry.levels[id]?.length)] :
+      Object.keys(videoLabels).filter(id=>info.formats.includes(id))
+    if(!activeQueue.includes(entry)){
+      applyAvailableFormats(entry)
+      if(info.levels) setRowState(entry, entry.state)
+    }
   }
   if(entry.previewSilent && entry.audioOnly) setRowState(entry,entry.state)
 }
@@ -511,10 +562,11 @@ function addCard(url, title=''){
   const tiktok=desktop.isTikTokUrl(url.href)
   const source=tiktok?'TikTok':/youtu/.test(host)?'YouTube':/instag/.test(host)?'Instagram':/pinterest|pin\.it/.test(host)?'Pinterest':'VK'
   const preferred=tiktok?'auto':document.getElementById('format-select').value||'h264'
-  const entry={el,url:url.href,source,tiktok,previewId:tiktok?null:crypto.randomUUID(),title,state:'queued',audioOnly:false,subtitles:false,
+  const entry={el,url:url.href,source,tiktok,previewId:crypto.randomUUID(),title,state:'queued',audioOnly:false,subtitles:false,
     format:preferred,formats:[preferred],formatExplicit:false,audioFormat:document.getElementById('audio-format-select').value||'mp3',
     heading:get('.qtitle'),meta:get('.qmeta'),slot:get('.qslot'),fill:get('.qfill'),track:get('.qtrack'),note:get('.qnote'),
-    select:get('.format-field select'),percent:null}
+    select:get('.format-field select'),qualitySelect:get('.quality-field select'),
+    exactResolution:0,audioBitrate:0,percent:null}
   el.querySelectorAll('[data-i18n]').forEach(node=>node.textContent=t(node.dataset.i18n))
   el.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
     entry.audioOnly=button.dataset.mode==='audio'
@@ -525,9 +577,17 @@ function addCard(url, title=''){
   entry.select.addEventListener('change',()=>{
     if(entry.audioOnly) entry.audioFormat=entry.select.value
     else { entry.format=entry.select.value; entry.formatExplicit=true }
-    renderFormats(entry)
+    setRowState(entry,entry.state)
   })
-  for(const name of ['pointerdown','keydown','focus']) entry.select.addEventListener(name,()=>placePicker(entry.select))
+  entry.qualitySelect.addEventListener('change',()=>{
+    const chosen=Number(entry.qualitySelect.value)
+    if(entry.audioOnly) entry.audioBitrate=chosen
+    else entry.exactResolution=chosen
+    if(entry.reason==='resolution-unavailable') {entry.reason='';entry.state='queued'}
+    setRowState(entry,entry.state)
+  })
+  for(const control of [entry.select,entry.qualitySelect])
+    for(const name of ['pointerdown','keydown','focus']) control.addEventListener(name,()=>placePicker(control))
   entry.heading.addEventListener('pointerenter',()=>queueTitle(entry.heading,400))
   entry.heading.addEventListener('focus',()=>queueTitle(entry.heading,0))
   entry.heading.addEventListener('pointerleave',dismissTitle)
@@ -594,7 +654,9 @@ function setRowState(entry,state){
   const size=entry.bytes && done?displaySize(entry.bytes):''
   const waiting=state==='retry-wait'
   const stateLabel=done?entry.extension?.toUpperCase():waiting?retryLabel(entry):state==='active'?activeLabel(entry):t(rowStates[state])
-  entry.meta.textContent=[entry.source,stateLabel,size].filter(Boolean).join(' · ')
+  const quality=done && (entry.audioOnly ? entry.audioFormat!=='wav' && entry.audioBitrate && entry.audioBitrate+' '+t('bitrate-unit') :
+    entry.exactResolution && entry.exactResolution+'p')
+  entry.meta.textContent=[entry.source,stateLabel,quality,size].filter(Boolean).join(' · ')
   find('.row-options').hidden=done||state==='skipped'
   find('.final-mode').hidden=!done
   if(done){
@@ -630,6 +692,8 @@ function setRowState(entry,state){
   else if(entry.stopFailed) note=t('row-stop-failed')
   else if(reason) note=(entry.autoRetry && state==='error'?t('retry-spent')+' ':'')+t(reason)
   else if(silentHint) note=t(silentHint)
+  else if(state==='queued' && !entry.audioOnly && entry.exactResolution && entry.levels &&
+      !entry.levels[entry.format]?.includes(entry.exactResolution)) note=t('resolution-unavailable')
   entry.note.hidden=!note
   find('.qnote span').textContent=note
 }
@@ -678,6 +742,7 @@ function setDownloading(on){
 // ─── Браузер / качество ────────────────────────────────────────────────────
 sessionService.onchange=()=>{sessionFeedback=''; renderSession()}
 function saveQualitySettings(){
+  for (const entry of queueItems) renderCardQuality(entry)
   desktop.send('set-quality', {
     quality:document.getElementById('quality-select').value,
     format:document.getElementById('format-select').value,
@@ -730,6 +795,8 @@ function startDownload(entries){
   if(!toDownload.length) return
   const urls=toDownload.map(e=>({
     url:e.url, audioOnly:e.audioOnly, format:e.format, formatExplicit:e.formatExplicit, audioFormat:e.audioFormat,
+    ...(e.exactResolution && !e.audioOnly && !e.tiktok ? {exactResolution:e.exactResolution} : {}),
+    ...(e.audioBitrate && e.audioOnly && e.audioFormat!=='wav' ? {audioBitrate:e.audioBitrate} : {}),
     subtitles:!e.audioOnly && e.subtitles
   }))
   activeQueue=toDownload
