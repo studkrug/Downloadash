@@ -1,0 +1,42 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const os = require('node:os')
+const { imageType, safeName, saveImage } = require('./page-image-files.cjs')
+
+test('images use the detected format and a Windows-safe local filename', () => {
+  const png = Buffer.from('89504e470d0a1a0a','hex')
+  assert.equal(imageType(png), 'png')
+  assert.equal(imageType(Buffer.from('<!doctype html><html>wrong</html>')), null)
+  assert.equal(safeName('https://example.com/assets/cover.exe','png'), 'cover.png')
+  assert.equal(safeName('https://example.com/%2e%2e%2fCON.jpg','jpg').includes('/'), false)
+  assert.equal(safeName('https://example.com/AUX.svg','svg'), '_AUX.svg')
+  const webp = Buffer.concat([Buffer.from('RIFF'),Buffer.from([0xc3,0xb1,0,0]),Buffer.from('WEBP')])
+  assert.equal(imageType(webp), 'webp')
+})
+
+test('format downloads verify the bytes before publishing short or streamed files', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'downloadash-format-'))
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+  const png = Buffer.from('89504e470d0a1a0a','hex')
+  const url = 'https://example.com/photo.jpg'
+  await assert.rejects(saveImage(dir,url,[png],'jpg'), /invalid-image/)
+  await assert.rejects(saveImage(dir,url,[png,Buffer.alloc(4096)],'jpg'), /invalid-image/)
+  assert.deepEqual(await fs.readdir(dir),[])
+  const saved = await saveImage(dir,url,[png.subarray(0,4),png.subarray(4)],'png')
+  assert.equal(saved.name,'photo.png')
+  assert.deepEqual(await fs.readFile(path.join(dir,saved.name)),png)
+})
+
+test('concurrent selections with the same name preserve both originals', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'downloadash-images-'))
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+  const originals = ['one','two'].map(value=>Buffer.from('<svg>'+value+'</svg>'))
+  const results = await Promise.all(originals.map(bytes=>saveImage(dir,'https://example.com/photo.svg',[bytes])))
+  const names = results.map(result=>result.name)
+  assert.equal(new Set(names).size,2)
+  assert.deepEqual(await Promise.all(names.map(name=>fs.readFile(path.join(dir,name)))),originals)
+  await assert.rejects(saveImage(dir,'https://example.com/broken.jpg',[Buffer.from('not an image')]))
+  assert.equal((await fs.readdir(dir)).length,2)
+})

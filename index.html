@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Downloadash</title>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="page-images.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m-4.5-4.5L12 14l4.5-4.5M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.8 10a8.2 8.2 0 1 1 .8 6.2M3.5 5.2v5.1h5.1M12 7v5l3.5 2"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h10m4 0h2"/><circle cx="11" cy="7" r="2.2"/><circle cx="16" cy="17" r="2.2"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v5m0-8.7v.3"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.3v2m0 15.4v2M2.3 12h2m15.4 0h2M5.2 5.2l1.3 1.3m11 11 1.3 1.3m0-13.6-1.3 1.3m-11 11-1.3 1.3"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M18.9 14.7A7.8 7.8 0 0 1 9.3 5a7.8 7.8 0 1 0 9.6 9.7Z"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="m9.4 14.6 5.2-5.2M8 15.8l-.7.7a3.4 3.4 0 0 1-4.8-4.8L7.2 7a3.4 3.4 0 0 1 4.8 0m0 10a3.4 3.4 0 0 0 4.8 0l4.7-4.7a3.4 3.4 0 0 0-4.8-4.8l-.7.7"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="i-folder-v2" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4.7l2 2.3H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+      <symbol id="i-film" viewBox="0 0 24 24"><rect x="2.7" y="4.8" width="18.6" height="14.4" rx="3.1"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8Z"/></symbol>
+      <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3.4 10.8v2.4m4.2-6v9.6M12 2.4v19.2m4.4-15.6v12m4.2-7.4v2.8"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 9.5 5 5 5-5"/></symbol>
+      <symbol id="i-grip" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="8.8" cy="6" r="1.35"/><circle cx="15.2" cy="6" r="1.35"/><circle cx="8.8" cy="12" r="1.35"/><circle cx="15.2" cy="12" r="1.35"/><circle cx="8.8" cy="18" r="1.35"/><circle cx="15.2" cy="18" r="1.35"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.4 12 4.1 4.1 9-9.1"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="i-min" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+      <symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 8a8.3 8.3 0 1 0 .2 7M20 3v5h-5"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 10 7-10 7z"/></symbol>
+      <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.2"/><path d="m4 17 5-5 3 3 4-5 5 6"/></symbol>
+    </defs>
+  </svg>
+  <div class="drag-strip"></div>
+  <div class="win-controls">
+    <button class="win-btn" id="win-min"><svg aria-hidden="true"><use href="#i-min"/></svg></button>
+    <button class="win-btn" id="win-max"><svg aria-hidden="true"><use href="#i-max"/></svg></button>
+    <button class="win-btn close" id="win-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="wordmark" role="img" aria-label="Downloadash"></div>
+      <nav class="rail">
+        <button class="rail-btn active" data-screen="home" aria-current="page"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="title-downloads">Видео и аудио</span></button>
+        <button class="rail-btn" data-screen="images"><svg aria-hidden="true"><use href="#i-images"/></svg><span data-i18n="title-images">Изображения</span></button>
+        <button class="rail-btn" data-screen="history"><svg aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="title-history">История</span></button>
+        <button class="rail-btn" data-screen="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="title-settings">Настройки</span></button>
+        <button class="rail-btn rail-about" data-screen="about"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="title-about">О программе</span></button>
+      </nav>
+      <div class="rail-foot">
+        <div class="theme-toggle" id="theme-seg">
+          <button class="tt-btn" data-theme-val="light"><svg aria-hidden="true"><use href="#i-sun"/></svg></button>
+          <button class="tt-btn" data-theme-val="dark"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn active" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
+          <button class="lang-btn" data-lang="en" lang="en" aria-label="English">EN</button>
+        </div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="screens">
+        <section class="screen active" id="screen-home">
+          <h1 class="screen-title" data-i18n="title-downloads">Видео и аудио</h1>
+          <div class="finder-tools">
+            <div class="mode-switch finder-modes" role="group" aria-label="Способ добавления">
+              <button id="finder-youtube" aria-pressed="true"><i class="finder-youtube-icon" aria-hidden="true"></i><span data-i18n="mode-search">Поиск на YouTube</span></button>
+              <button id="finder-links" aria-pressed="false"><svg aria-hidden="true"><use href="#i-link"/></svg><span data-i18n="mode-links">Вставить ссылку</span></button>
+            </div>
+            <button id="open-tour" class="text-action"><svg aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="tour-title">Как пользоваться</span></button>
+          </div>
+          <div class="composer">
+            <div class="link-field"><svg aria-hidden="true"><use id="finder-field-icon" href="#i-search"/></svg><textarea id="link-input" rows="1" autofocus spellcheck="false" aria-controls="yt-panel" placeholder="Введите название песни, исполнителя или тему видео"></textarea></div>
+            <button class="btn-secondary" id="queue-add" disabled>Найти</button>
+          </div>
+          <div id="import-feedback" role="status"></div>
+          <section id="yt-panel" aria-labelledby="yt-title" hidden>
+            <header class="yt-head"><img src="youtube_white.svg" alt=""><h2 id="yt-title" data-i18n="search-results">Результаты YouTube</h2><span id="yt-count" class="counter"></span>
+              <button id="yt-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+            <div id="yt-scroll" tabindex="0" aria-labelledby="yt-title"><div id="yt-items"></div>
+              <div id="yt-status" role="status"></div><button id="yt-more" class="btn-secondary" hidden></button></div>
+            <footer class="yt-footer"><span><span data-i18n="search-in-queue">В очереди</span> · <span id="yt-selected">0</span></span>
+              <button id="yt-queue" class="text-action" data-i18n="search-to-queue">Перейти в очередь</button></footer>
+          </section>
+          <div class="queue-heading">
+            <h2 data-i18n="in-list">Очередь</h2><span class="counter">· <span id="queue-count">0</span></span>
+            <button id="btn-clear" class="text-action" hidden data-i18n="btn-clear">Очистить</button>
+            <button id="btn-start" class="text-action" hidden><svg aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="download-all">Скачать всё</span></button>
+          </div>
+          <div class="queue-viewport">
+            <div id="queue-list" class="queue-list"></div>
+            <div id="empty-queue"><svg aria-hidden="true"><use href="#i-download"/></svg><strong data-i18n="empty-title">Очередь пуста</strong><span>YouTube · TikTok · Pinterest · Instagram · VK</span>
+              <button id="finder-example" class="text-action" data-i18n="try-search">Найти «Кино — Кукушка»</button></div>
+          </div>
+          <div id="queue-status" role="status"></div>
+          <div class="destination">
+            <div class="destination-info"><div class="folder-label" data-i18n="label-folder">Папка загрузок</div>
+              <div class="folder-line"><svg aria-hidden="true"><use href="#i-folder-v2"/></svg><span id="folder-display">…</span><button id="btn-choose-folder" class="text-action" data-i18n="btn-change">Изменить</button></div>
+              <div id="folder-feedback" class="folder-feedback" role="status" hidden data-i18n="folder-unavailable"></div>
+            </div>
+            <button class="btn-secondary" id="btn-folder" data-i18n="btn-open">Открыть папку</button>
+          </div>
+        </section>
+        <section class="screen" id="screen-images">
+          <h1 class="screen-title" data-i18n="image-heading">Изображения со страницы</h1>
+          <form id="image-search" class="composer">
+            <label class="link-field"><svg aria-hidden="true"><use href="#i-link"/></svg><input id="image-url" type="text" inputmode="url" autocomplete="off" spellcheck="false"></label>
+            <button class="btn-secondary" id="image-find" type="submit" data-i18n="image-find">Найти</button>
+          </form>
+          <div class="image-tools">
+            <div class="image-result">
+              <span id="image-status" role="status"></span>
+              <button id="image-reveal" type="button" class="btn-secondary" hidden><svg aria-hidden="true"><use href="#i-folder-v2"/></svg><span data-i18n="reveal-file">Показать в папке</span></button>
+            </div>
+            <div class="image-actions">
+              <button id="image-all" class="text-action" type="button" hidden></button>
+              <button id="image-clear" class="text-action" type="button" data-i18n="image-clear" hidden>Очистить</button>
+            </div>
+          </div>
+          <div id="image-analysis" hidden>
+            <div class="image-analysis-label"><span id="image-phase"></span><span id="image-percent"></span></div>
+            <div id="image-progress" class="qtrack" role="progressbar" aria-labelledby="image-phase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="qfill"></div></div>
+          </div>
+          <section id="image-summary" aria-labelledby="image-formats-heading" hidden>
+            <h2 id="image-formats-heading" data-i18n="image-formats">Скачать по формату</h2>
+            <div id="image-formats"></div>
+          </section>
+          <div id="image-grid"></div>
+          <div class="image-footer">
+            <div><button id="image-open" class="text-action" data-i18n="btn-open">Открыть папку</button><span id="image-folder"></span></div>
+            <div><button id="image-save" class="btn-secondary" aria-describedby="image-license" disabled></button>
+            <p id="image-license" data-i18n="image-license">Перед использованием файлов проверьте условия лицензии.</p></div>
+          </div>
+        </section>
+        <section class="screen" id="screen-settings">
+          <div class="screen-title" data-i18n="title-settings">Настройки</div>
+          <div class="eyebrow" data-i18n="label-params">Параметры</div>
+          <div class="params">
+            <div class="param">
+              <select class="sel" id="quality-select">
+                <option value="best" data-i18n="quality-best">Максимальное</option>
+                <option value="2160">4K</option>
+                <option value="1080">1080p</option>
+                <option value="720">720p</option>
+                <option value="480">480p</option>
+              </select>
+              <span class="plabel" data-i18n="plabel-quality">Разрешение</span>
+            </div>
+            <div class="param">
+              <select class="sel" id="format-select">
+                <option value="h264">MP4 · H.264</option>
+                <option value="h265">MP4 · H.265</option>
+                <option value="webm">WebM · VP9</option>
+              </select>
+              <span class="plabel" data-i18n="plabel-codec">Кодек</span>
+            </div>
+            <div class="param">
+              <select class="sel" id="audio-format-select">
+                <option value="mp3">MP3</option>
+                <option value="m4a">M4A</option>
+                <option value="wav">WAV · PCM</option>
+              </select>
+              <span class="plabel" data-i18n="audio-format">Аудио-формат</span>
+            </div>
+          </div>
+
+          <div class="set-block">
+            <div class="set-row">
+              <div class="set-main">
+                <div class="set-label" data-i18n="label-browser">Сессия сервиса</div>
+                <div class="set-desc" data-i18n="browser-desc">Для роликов, доступных после входа, выберите сервис и свой файл cookies.txt в формате Netscape.</div>
+              </div>
+              <div class="set-control session-controls">
+                <select class="sel" id="session-service">
+                  <option value="youtube">YouTube</option>
+                  <option value="instagram">Instagram</option>
+                </select>
+                <button class="btn-secondary" id="btn-cookies" data-i18n="btn-import-session">Импортировать</button>
+                <button class="btn-secondary" id="btn-remove-session" data-i18n="btn-remove-session" hidden>Удалить сессию</button>
+              </div>
+            </div>
+            <div class="set-note" id="cookies-feedback" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="set-row">
+            <div class="set-main">
+              <div class="set-label" data-i18n="label-folder">Папка загрузки</div>
+              <div class="set-desc" data-i18n="folder-desc">Куда загружаются объекты?</div>
+            </div>
+            <div class="set-control">
+              <div class="path-field" id="folder-display-2">…</div>
+              <button class="btn-secondary" id="btn-choose-folder-2" data-i18n="btn-change">Изменить</button>
+            </div>
+          </div>
+
+          <div class="set-row">
+            <div class="set-main"><div class="set-label" data-i18n="label-theme">Тема приложения</div></div>
+            <div class="set-control">
+              <div class="theme-toggle" id="theme-seg-2">
+                
+                <button class="tt-btn" data-theme-val="light"><svg><use href="#i-sun"/></svg></button>
+                <button class="tt-btn" data-theme-val="dark"><svg><use href="#i-moon"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-row">
+            <div class="set-main"><div class="set-label" data-i18n="label-lang">Язык</div></div>
+            <div class="set-control">
+              <div class="seg" id="lang-seg">
+                <button data-lang-val="en">EN</button>
+                <button data-lang-val="ru">RU</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══ ИСТОРИЯ ═══ -->
+        <section class="screen" id="screen-history">
+          <div class="screen-title" data-i18n="title-history">История</div>
+          <div class="metrics">
+            <div class="metric ok"><div class="m-label" data-i18n="m-done">Готово</div><div class="m-card" id="history-ok">0</div></div>
+            <div class="metric err"><div class="m-label" data-i18n="m-errors">Ошибки</div><div class="m-card" id="history-err">0</div></div>
+            <div class="metric total"><div class="m-label" data-i18n="m-total">Всего скачано</div><div class="m-card" id="history-total">0 MB</div></div>
+          </div>
+          <div class="htable">
+            <div class="h-head"><span data-i18n="h-file">Файл</span><span data-i18n="h-time">Время</span><span data-i18n="h-size">Размер</span></div>
+            <div id="history-list"><div class="h-empty" data-i18n="h-empty">Пока пусто — скачанные файлы появятся здесь.</div></div>
+          </div>
+          <div id="history-feedback" role="status"></div>
+          <div id="history-clear-wrap"><button class="text-action" id="history-more" data-i18n="history-more" hidden>Показать ещё</button><button class="btn-secondary" id="btn-history-clear" data-i18n="btn-history-clear">Очистить историю</button></div>
+        </section>
+
+        <!-- ═══ О ПРОГРАММЕ ═══ -->
+        <section class="screen" id="screen-about">
+          <div class="screen-title" data-i18n="title-about">О программе</div>
+          <div class="platform-icons" id="pf-row"></div><div class="about-sub" data-i18n="about-sub">Сохраняйте видео и аудио из YouTube, TikTok, Instagram, Pinterest и ВКонтакте. В разделе «Изображения» можно выбрать и сохранить картинки с веб-страницы.</div>
+          <div class="about-ver">v<span id="about-version"></span></div>
+
+          <button class="about-row" id="btn-help"><span class="a-label" data-i18n="about-welcome">Как скачать видео</span><span class="a-ico"><svg aria-hidden="true"><use href="#i-external"/></svg></span></button>
+          <button class="about-row" data-doc="release"><span class="a-label" data-i18n="about-release">Что нового</span><span class="a-ico"><svg aria-hidden="true"><use href="#i-external"/></svg></span></button>
+          <button class="about-row" data-doc="license"><span class="a-label" data-i18n="about-license">Лицензия MIT</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
+          <button class="about-row" data-doc="disclaimer"><span class="a-label" data-i18n="about-disclaimer">Дисклеймер</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
+          <button class="about-row" data-doc="thirdparty"><span class="a-label" data-i18n="about-thirdparty">Сторонние компоненты</span><span class="a-ico"><svg><use href="#i-external"/></svg></span></button>
+
+          <div class="about-foot">
+            <div data-i18n="about-stack">Использует yt-dlp, FFmpeg, Deno, Electron</div>
+            <div data-i18n="about-studio">Производство «Студия Круг» · 2026</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog id="doc-overlay" aria-labelledby="doc-title"><div class="doc-head">
+    <b id="doc-title"></b><button id="doc-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="doc-body"></div>
+    <ol id="download-guide" hidden>
+      <li><div class="guide-art"><img data-step="add" alt=""></div>
+        <h3 data-i18n="guide-add"></h3><p data-i18n="guide-add-body"></p></li>
+      <li><div class="guide-art"><img data-step="format" alt=""></div>
+        <h3 data-i18n="guide-format"></h3><p data-i18n="guide-format-body"></p></li>
+      <li><div class="guide-art"><img data-step="download" alt=""></div>
+        <h3 data-i18n="guide-download"></h3><p data-i18n="guide-download-body"></p></li>
+      <li><div class="guide-art"><img data-step="file" alt=""></div>
+        <h3 data-i18n="guide-file"></h3><p data-i18n="guide-file-body"></p></li>
+    </ol>
+  </dialog>
+  <button id="update-banner" hidden></button>
+  <dialog id="tour" aria-labelledby="tour-title" aria-describedby="tour-caption">
+    <div id="tour-spot" aria-hidden="true"></div>
+    <div class="tour-sheet">
+      <div class="doc-head"><span id="tour-title" data-i18n="tour-welcome"></span><button id="tour-close" class="text-action" data-i18n="tour-skip"></button></div>
+      <h2 id="tour-step-title"></h2>
+      <p id="tour-caption" aria-live="polite"></p>
+      <div class="tour-stage" aria-hidden="true">
+        <div class="tour-scene"><div class="tour-composer"><span class="tour-field" id="tour-typed"></span><span class="tour-key">Enter</span></div>
+          <div class="tour-result"><svg><use href="#i-film"/></svg><span class="tour-song"></span><span class="tour-action" data-i18n="search-add"></span></div></div>
+        <div class="tour-scene" hidden><div class="tour-composer"><span class="tour-field">https://vk.com/video…</span><span class="tour-action" data-i18n="search-add-link"></span></div></div>
+        <div class="tour-scene" hidden><div class="tour-composer"><span class="tour-field">example.org/gallery</span><span class="tour-action" data-i18n="image-find"></span></div>
+          <div class="tour-pictures"><span><svg><use href="#i-images"/></svg></span><span><svg><use href="#i-images"/></svg></span><b data-i18n="image-save"></b></div></div>
+      </div>
+      <p id="tour-sites" data-i18n="tour-sites" hidden></p>
+      <div class="tour-controls"><span class="tour-counter"></span><button id="tour-play" class="text-action"></button><button id="tour-prev" class="text-action" data-i18n="tour-prev"></button><button id="tour-next" class="btn-secondary" autofocus></button></div>
+    </div>
+  </dialog>
+  <div id="title-tip" role="tooltip" popover="manual"></div>
+  <template id="card-template">
+    <article class="qrow">
+      <div class="file-grip">
+        <div class="cover"><svg aria-hidden="true"><use href="#i-film"/></svg><img alt="" draggable="false" hidden></div>
+        <div class="card-info"><strong class="qtitle" tabindex="0" dir="auto"></strong><span class="qmeta"></span></div>
+      </div>
+      <div class="row-options">
+        <div class="mode-switch" role="group">
+          <button data-mode="video"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="mode-video">Видео</span></button>
+          <button data-mode="audio"><svg aria-hidden="true"><use href="#i-audio"/></svg><span data-i18n="mode-audio">Аудио</span></button>
+        </div>
+        <label class="format-field"><select></select><svg aria-hidden="true"><use href="#i-chevron"/></svg></label>
+        <div class="row-context">
+          <button class="subs" role="switch"><span class="slot" aria-hidden="true"><span class="shoe"><i></i></span></span><span data-i18n="chk-subtitles">Субтитры</span></button>
+          <span class="format-note" data-i18n="uncompressed" hidden>Без сжатия</span>
+        </div>
+      </div>
+      <div class="final-mode" hidden><span class="done-label"><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="row-done">Скачано</span></span>
+        <span class="drag-handle"><svg aria-hidden="true"><use href="#i-grip"/></svg><span data-i18n="drag-file">Перетащить файл</span></span></div>
+      <button class="qslot"></button>
+      <button class="remove-link"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+      <div class="qprogress" hidden><div class="qtrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="qfill"></div></div></div>
+      <div class="qnote" hidden><span role="status"></span>
+      </div>
+    </article>
+  </template>
+  <script src="youtube-search-ui.js"></script>
+  <script src="renderer.js"></script>
+  <script src="quick-tour.js"></script>
+  <script src="page-images-ui.js"></script>
+</body>
+</html>
