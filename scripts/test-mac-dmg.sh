@@ -9,7 +9,12 @@ mkdir "$mount"
 mounted=false
 cleanup() {
   if [[ "$mounted" == true ]]; then hdiutil detach "$mount" || return 1; fi
-  rm -rf "$temp"
+  # Finder and Electron can finish writing their folder metadata after the test exits.
+  for delay in 0 1 2 3; do
+    sleep "$delay"
+    if rm -rf "$temp"; then return 0; fi
+  done
+  return 1
 }
 trap cleanup EXIT
 hdiutil verify "$dmg"
