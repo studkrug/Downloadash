@@ -37,7 +37,8 @@ else
   echo 'Stapled ticket: not validated' >> "$report"
 fi
 failed=0
-for test in images search youtube pinterest instagram vk tiktok vk-mp3 cancel; do
+python3 scripts/benchmark-mac-downloader.py "$app/Contents/Resources/bin/yt-dlp" | tee -a "$report"
+for test in finder images search youtube pinterest instagram vk tiktok vk-mp3 cancel; do
   echo "Testing $test"
   if python3 scripts/check-mac-launch.py "$app" "$tmp/profile-$test" "$test" > "$tmp/$test.log" 2>&1; then
     grep '^LIVE_RESULT ' "$tmp/$test.log" | tee -a "$report"

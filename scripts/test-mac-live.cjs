@@ -78,7 +78,7 @@ async function run() {
       return {results,addedToQueue:true}
     }
     const audioOnly = scenario === 'vk-mp3'
-    const source = sources[audioOnly || scenario === 'cancel' ? 'vk' : scenario]
+    const source = sources[audioOnly || scenario === 'cancel' || scenario === 'finder' ? 'vk' : scenario]
     assert.ok(source)
     await ui(`window.qaErrors=[];window.downloadash.on('queue-progress',(_,v)=>{
       if(v.text && /error:|sign in|http error|not available|blocked/i.test(v.text))
@@ -89,6 +89,7 @@ async function run() {
     await click('#queue-add')
     await wait("!!document.querySelector('.qrow.st-queued .qslot')")
     if (audioOnly) await click('.qrow [data-mode=audio]')
+    const started = Date.now()
     await click('.qrow .qslot')
     if (scenario === 'cancel') {
       await wait("!!document.querySelector('.qrow.st-active .qslot')",10)
@@ -106,6 +107,38 @@ async function run() {
     const files=(await fs.readdir(destination)).filter(n=>extension.test(n))
     assert.equal(files.length,1)
     const file=path.join(destination,files[0])
+    const downloadMs=Date.now()-started
+    if (scenario==='finder') {
+      async function selection() {
+        const script='tell application "Finder" to return POSIX path of (item 1 of (get selection) as alias)'
+        const selected=execFileSync('/usr/bin/osascript',['-e',script],{encoding:'utf8',timeout:7000}).trim()
+        return fs.realpath(selected)
+      }
+      async function reveal() {
+        await ui("document.querySelector('.qrow.st-done .qslot').onclick()")
+        return ui("document.querySelector('.qrow .qnote').hidden ? '' : document.querySelector('.qrow .qnote').innerText")
+      }
+      const first=await reveal()
+      await sleep(700)
+      let selectionError='', initialSelected=false
+      try {initialSelected=(await selection())===(await fs.realpath(file))} catch(e) {selectionError=e.message.slice(0,220)}
+      const before=await fs.stat(file,{bigint:true})
+      execFileSync('/usr/bin/xattr',['-w','com.downloadash.qa','finder-test',file])
+      const after=await fs.stat(file,{bigint:true})
+      const marker=path.join(destination,'selection control.txt')
+      await fs.writeFile(marker,'Finder selection control')
+      execFileSync('/usr/bin/open',['-R',marker])
+      await sleep(500)
+      const tagged=await reveal()
+      await sleep(700)
+      let taggedSelected=false
+      try {taggedSelected=(await selection())===(await fs.realpath(file))} catch(e) {selectionError=e.message.slice(0,220)}
+      const result={downloadMs,first,initialSelected,tagged,taggedSelected,selectionError,
+        sameInode:before.ino===after.ino,sameMtime:before.mtimeNs===after.mtimeNs,changedCtime:before.ctimeNs!==after.ctimeNs}
+      console.log('FINDER_CHECK',JSON.stringify(result))
+      assert.ok(!first && !tagged && initialSelected && taggedSelected, 'Finder selection: '+JSON.stringify(result))
+      return result
+    }
     const tools=path.join(app,'Contents/Resources/bin')
     const probe=JSON.parse(execFileSync(path.join(tools,'ffprobe'),['-v','error','-show_entries','stream=codec_type,codec_name:format=duration','-of','json',file]))
     assert.ok(Number(probe.format.duration)>0)
