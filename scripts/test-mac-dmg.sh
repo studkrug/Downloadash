@@ -31,7 +31,7 @@ clip_url=$(node -p "require('node:url').pathToFileURL(process.argv[1]).href" "$t
   --extract-audio --audio-format mp3 -o "$temp/result.%(ext)s" -- "$clip_url"
 [[ "$("$bin/ffprobe" -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$temp/result.mp3")" == mp3 ]]
 python3 scripts/check-mac-launch.py "$app" "$temp/profile"
+python3 scripts/check-mac-launch.py "$app" "$temp/profile-finder" finder
+python3 scripts/test-fragment-speed.py "$bin"
 node test-queue-ui.js "$res/app.asar"
 node test-page-images-ui.cjs "$res/app.asar"
-python3 scripts/test-fragment-speed.py "$bin"
-python3 scripts/check-mac-launch.py "$app" "$temp/profile-finder" finder

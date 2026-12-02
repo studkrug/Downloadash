@@ -100,7 +100,10 @@ app.whenReady().then(async () => {
       width: 1100, height: 882, show: false,
       webPreferences: { preload: path.join(appRoot, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: false }
     })
-    const page = script => win.webContents.executeJavaScript(script, true)
+    const page = async script => {
+      try { return await win.webContents.executeJavaScript(script, true) }
+      catch (cause) { throw new Error('Renderer check failed: '+script.trim().slice(0,250), {cause}) }
+    }
     const click = selector => page('document.querySelector(' + JSON.stringify(selector) + ').click()')
     const readText = selector => page('document.querySelector(' + JSON.stringify(selector) + ').textContent')
     async function checkModeColors(theme, selected, busy = false, row = 1) {
