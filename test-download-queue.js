@@ -106,7 +106,7 @@ function harness(options = {}) {
       ], config)
     }
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), file, args, config })
-    if (path.basename(file).toLowerCase() === 'ffmpeg.exe') {
+    if (/^ffmpeg(?:\.exe)?$/i.test(path.basename(file))) {
       if (options.verifyOnDisk || options.localInfo) return require('node:child_process').spawn(file,args,config)
       const input = args[args.indexOf('-i') + 1]
       Promise.resolve().then(() => child.emit('close', files.get(input)?.damaged ? 1 : 0))
@@ -156,7 +156,7 @@ function harness(options = {}) {
         async stat(file) {
           const entry = files.get(path.resolve(file))
           if (!entry) throw new Error('ENOENT')
-          return { size: entry.bytes, isFile: () => true }
+          return { size: entry.bytes, ...entry.stat, isFile: () => true }
         }
       }
     },
@@ -807,6 +807,25 @@ test('structured UTF-8 title and final audio path survive partial and coalesced 
   assert.equal(await q.open(id), false)
   assert.equal(await q.drag(id), false)
   assert.equal(q.drags.length, 1)
+})
+
+test('Finder can reveal a tagged download but cannot reveal a replacement at the same path', async () => {
+  const q = harness({process:{platform:'darwin', arch:'arm64', env:{}}})
+  const run = q.start([youtube])
+  await tick()
+  const proc=q.downloads[0]
+  const file=path.resolve(proc.args[proc.args.indexOf('-P')+1],'Мой ролик #1.mp4')
+  const stat={dev:1,ino:42,birthtimeMs:100,mtimeMs:110,ctimeMs:120}
+  q.files.set(file,{bytes:128,stat})
+  proc.stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath:file})+'\n')
+  proc.emit('close',0)
+  await run
+  const id=q.data('queue-item-done')[0].itemId
+  assert.equal(await q.open(id),true)
+  stat.ctimeMs=130
+  assert.equal(await q.open(id),true)
+  stat.ino=43
+  assert.equal(await q.open(id),false)
 })
 
 test('a failed download, an external path and an executable never yield an Open token', async () => {

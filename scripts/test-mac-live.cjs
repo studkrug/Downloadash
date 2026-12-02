@@ -125,7 +125,7 @@ async function run() {
       const before=await fs.stat(file,{bigint:true})
       execFileSync('/usr/bin/xattr',['-w','com.downloadash.qa','finder-test',file])
       const after=await fs.stat(file,{bigint:true})
-      const marker=path.join(destination,'selection control.txt')
+      const marker=path.join(path.dirname(destination),'selection control.txt')
       await fs.writeFile(marker,'Finder selection control')
       execFileSync('/usr/bin/open',['-R',marker])
       await sleep(500)
@@ -133,10 +133,16 @@ async function run() {
       await sleep(700)
       let taggedSelected=false
       try {taggedSelected=(await selection())===(await fs.realpath(file))} catch(e) {selectionError=e.message.slice(0,220)}
-      const result={downloadMs,first,initialSelected,tagged,taggedSelected,selectionError,
+      execFileSync('/usr/bin/open',['-R',marker])
+      await sleep(400)
+      await click('#btn-folder')
+      await sleep(700)
+      const target=execFileSync('/usr/bin/osascript',['-e','tell application "Finder" to return POSIX path of (target of front Finder window as alias)'],{encoding:'utf8',timeout:7000}).trim()
+      const openedFolder=(await fs.realpath(target))===(await fs.realpath(destination))
+      const result={downloadMs,first,initialSelected,tagged,taggedSelected,openedFolder,selectionError,
         sameInode:before.ino===after.ino,sameMtime:before.mtimeNs===after.mtimeNs,changedCtime:before.ctimeNs!==after.ctimeNs}
       console.log('FINDER_CHECK',JSON.stringify(result))
-      assert.ok(!first && !tagged && initialSelected && taggedSelected, 'Finder selection: '+JSON.stringify(result))
+      assert.ok(!first && !tagged && initialSelected && taggedSelected && openedFolder, 'Finder selection: '+JSON.stringify(result))
       return result
     }
     const tools=path.join(app,'Contents/Resources/bin')

@@ -53,7 +53,7 @@ async function publish(dir, name, temp) {
     }
   }
 }
-async function saveImage(dir, url, chunks, expectedType) {
+async function saveImage(dir, url, chunks, expectedType, publishTurn, signal) {
   const temp = path.join(dir,'.downloadash-' + randomUUID() + '.part')
   let head = Buffer.alloc(0), bytes = 0
   function checkedType() {
@@ -74,7 +74,32 @@ async function saveImage(dir, url, chunks, expectedType) {
   try {
     await pipeline(inspected(),createWriteStream(temp,{flags:'wx'}))
     const type = checkedType()
+    if (publishTurn) await publishTurn
+    signal?.throwIfAborted()
     return {name:await publish(dir,safeName(url,type),temp),bytes}
   } finally { await fs.rm(temp,{force:true}) }
 }
-module.exports = {SIGNATURE_BYTES, imageType, safeName, saveImage}
+async function saveImageSelection(ids, dir, load, expectedType, signal, record) {
+  const saved = [], failed = [], names = []
+  async function transfer(id, publishTurn) {
+    const {url, chunks} = await load(id)
+    return saveImage(dir, url, chunks, expectedType, publishTurn, signal)
+  }
+  for (let offset = 0; offset < ids.length && !signal.aborted; offset += 3) {
+    const group = ids.slice(offset, offset + 3)
+    const jobs = []
+    // Overlap transfers to temporary files. Assign final names in selection order.
+    for (const id of group) jobs.push(transfer(id, Promise.allSettled(jobs)))
+    const results = await Promise.allSettled(jobs)
+    results.forEach((result, index) => {
+      const id = group[index]
+      if (result.status === 'rejected') { failed.push(id); return }
+      const {name, bytes} = result.value
+      saved.push(id)
+      names.push(name)
+      try { record(name, bytes) } catch {}
+    })
+  }
+  return {saved, failed, names}
+}
+module.exports = {SIGNATURE_BYTES, imageType, safeName, saveImage, saveImageSelection}

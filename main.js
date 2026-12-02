@@ -671,7 +671,7 @@ async function getMediaFile(directory, filename) {
         path.isAbsolute(relative) || relative.includes(':') || !mediaExtension.test(file)) return null
     const stat = await fs.promises.stat(file)
     return stat.isFile() ? { root, file, bytes: stat.size, modified: stat.mtimeMs, changed: stat.ctimeMs,
-      dev:stat.dev, ino:stat.ino } : null
+      dev:stat.dev, ino:stat.ino, created:stat.birthtimeMs } : null
   } catch {
     return null
   }
@@ -704,17 +704,19 @@ async function checkDownloadedMedia(item, media, audioOnly, fresh) {
   }
 }
 
-function sameMedia(stored, current) {
-  return current && current.file === stored.file && current.root === stored.root && current.bytes === stored.bytes &&
-    current.modified === stored.modified && current.changed === stored.changed && current.dev === stored.dev && current.ino === stored.ino
+function sameMedia(stored, current, revealInFinder = false) {
+  if (!current || current.file !== stored.file || current.root !== stored.root || current.bytes !== stored.bytes ||
+      current.modified !== stored.modified || current.dev !== stored.dev || current.ino !== stored.ino ||
+      current.created !== stored.created) return false
+  // Finder tags and other extended attributes change ctime on macOS.
+  return current.changed === stored.changed || (revealInFinder && current.ino > 0 && current.created > 0)
 }
 
-async function completedFile(owner, itemId) {
+async function completedFile(owner, itemId, revealInFinder = false) {
   const stored = completedByOwner.get(owner)?.get(itemId)
   if (!stored) return null
   const media = await getMediaFile(stored.root, stored.file)
-  if (!sameMedia(stored, media)) return null
-  return media.file
+  return sameMedia(stored, media, revealInFinder) ? media.file : null
 }
 
 ipcMain.handle('drag-download', async (event, itemId) => {
@@ -730,7 +732,7 @@ ipcMain.handle('drag-download', async (event, itemId) => {
 })
 
 ipcMain.handle('reveal-download', async (event, itemId) => {
-  const file = await completedFile(event.sender, itemId)
+  const file = await completedFile(event.sender, itemId, IS_MAC)
   if (!file) return false
   try {
     shell.showItemInFolder(file)

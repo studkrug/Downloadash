@@ -3,7 +3,43 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
-const { imageType, safeName, saveImage } = require('./page-image-files.cjs')
+const { imageType, safeName, saveImage, saveImageSelection } = require('./page-image-files.cjs')
+
+test('batch transfers overlap, preserve duplicate-name order, and continue after a failed image', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'downloadash-batch-'))
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+  let active = 0, peak = 0
+  const ids = [1,2,3,4,5,6]
+  const result = await saveImageSelection(ids,dir,async id => {
+    active++
+    peak = Math.max(peak,active)
+    await new Promise(r=>setTimeout(r,id===1?60:10))
+    active--
+    if (id===3) throw Error('unavailable')
+    return {url:'https://example.com/cover.svg',chunks:[Buffer.from('<svg>'+id+'</svg>')]}
+  },'svg',new AbortController().signal,()=>{})
+  assert.equal(peak,3)
+  assert.deepEqual(result.failed,[3])
+  assert.deepEqual(result.saved,[1,2,4,5,6])
+  assert.deepEqual(await Promise.all(result.names.map(n=>fs.readFile(path.join(dir,n),'utf8'))),
+    result.saved.map(id=>'<svg>'+id+'</svg>'))
+  assert.equal(result.names[0],'cover.svg')
+  assert.equal(result.names[1],'cover (1).svg')
+})
+
+test('interrupting an image batch clears temporary files and stops new requests', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'downloadash-stop-batch-'))
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+  const stop = new AbortController(), started = []
+  const result = await saveImageSelection([1,2,3,4,5],dir,async id=>{
+    started.push(id)
+    if(id===3) stop.abort()
+    return {url:'https://example.com/cover.svg',chunks:[Buffer.from('<svg/>')]}
+  },'svg',stop.signal,()=>{})
+  assert.deepEqual(started,[1,2,3])
+  assert.deepEqual(result.saved,[])
+  assert.deepEqual(await fs.readdir(dir),[])
+})
 
 test('images use the detected format and a Windows-safe local filename', () => {
   const png = Buffer.from('89504e470d0a1a0a','hex')

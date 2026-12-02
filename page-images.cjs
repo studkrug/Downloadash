@@ -3,7 +3,7 @@ const { isIP, BlockList } = require('node:net')
 const { randomUUID } = require('node:crypto')
 const fs = require('node:fs/promises')
 const collect = require('./collect-page-images.cjs')
-const { SIGNATURE_BYTES, imageType, safeName, saveImage } = require('./page-image-files.cjs')
+const { SIGNATURE_BYTES, imageType, safeName, saveImageSelection } = require('./page-image-files.cjs')
 
 const LIMIT = 300
 const FILE_LIMIT = 32 * 1024 * 1024
@@ -230,24 +230,18 @@ function registerPageImages(ipcMain, owner, downloadDir, record, revealBatch) {
     let finish
     const finished = new Promise(resolve=>{ finish = resolve })
     transfer = {abort,finished}
-    const dir = downloadDir(), saved = [], failed = [], names = []
+    const dir = downloadDir()
     const current = generation
     lastBatch = null
     try {
       await fs.mkdir(dir,{recursive:true})
-      for (const id of new Set(ids)) {
-        if (abort.signal.aborted) break
-        try {
-          const url = entries.get(id), file = cache.get(id)
-          if (!url) break
-          const signal = AbortSignal.any([abort.signal,AbortSignal.timeout(180000)])
-          const chunks = file ? [file.bytes] : (await requestImage(url,signal)).body
-          const {name,bytes} = await saveImage(dir,url,chunks,expectedType)
-          saved.push(id)
-          names.push(name)
-          try { record(name,bytes) } catch {}
-        } catch { failed.push(id) }
+      async function load(id) {
+        const url = entries.get(id), file = cache.get(id)
+        const signal = AbortSignal.any([abort.signal,AbortSignal.timeout(180000)])
+        const chunks = file ? [file.bytes] : (await requestImage(url,signal)).body
+        return {url,chunks}
       }
+      const {saved, failed, names} = await saveImageSelection([...new Set(ids)], dir, load, expectedType, abort.signal, record)
       if (names.length && current === generation) lastBatch={id:randomUUID(),dir,names}
       return {saved,failed,dir,batchId:lastBatch?.id}
     } finally { transfer = null; finish() }

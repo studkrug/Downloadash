@@ -10,7 +10,7 @@ app, profile = map(Path, sys.argv[1:3])
 live_case = sys.argv[3] if len(sys.argv) == 4 else None
 profile.mkdir()
 if live_case:
-    downloads = profile / "downloads"
+    downloads = profile / ("Мои загрузки #1" if live_case == "finder" else "downloads")
     downloads.mkdir()
     (profile / "settings.json").write_text(json.dumps({"downloadPath": str(downloads), "lang": "en",
         "browser":"auto", "format":"auto", "quality":"480"}))

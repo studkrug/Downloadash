@@ -33,3 +33,5 @@ clip_url=$(node -p "require('node:url').pathToFileURL(process.argv[1]).href" "$t
 python3 scripts/check-mac-launch.py "$app" "$temp/profile"
 node test-queue-ui.js "$res/app.asar"
 node test-page-images-ui.cjs "$res/app.asar"
+python3 scripts/test-fragment-speed.py "$bin"
+python3 scripts/check-mac-launch.py "$app" "$temp/profile-finder" finder

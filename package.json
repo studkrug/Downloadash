@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "2.0.20",
+  "version": "2.0.21-beta.1",
   "description": "Downloadash video and audio downloader",
   "author": "studkrug",
   "main": "startup.cjs",

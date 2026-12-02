@@ -97,6 +97,7 @@ function buildArgs(url, withCookies, settings, ctx) {
   const tiktok = isTikTokUrl(url)
   const args = [
     '--ignore-config', '--no-overwrites', '--no-playlist', '--playlist-items', '1',
+    '--concurrent-fragments', '4',
     '--ffmpeg-location', ctx.ffmpeg, '--newline', '--encoding', 'utf-8', '-P', ctx.downloadPath
   ]
   if (withCookies && (isYouTubeUrl(url) || isInstagramUrl(url))) {
