@@ -1,0 +1,31 @@
+name: macOS test installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos/2.0.20-prep]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run build:mac
+      - name: Check the app copied from the disk image
+        run: bash scripts/test-mac-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Downloadash-mac-arm64-test
+          path: |
+            dist/mac-test/*.dmg
+            dist/mac-test/Downloadash-mac.png
+          if-no-files-found: error
