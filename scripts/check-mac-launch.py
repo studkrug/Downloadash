@@ -6,8 +6,14 @@ import time
 import urllib.request
 from pathlib import Path
 
-app, profile = map(Path, sys.argv[1:])
+app, profile = map(Path, sys.argv[1:3])
+live_case = sys.argv[3] if len(sys.argv) == 4 else None
 profile.mkdir()
+if live_case:
+    downloads = profile / "downloads"
+    downloads.mkdir()
+    (profile / "settings.json").write_text(json.dumps({"downloadPath": str(downloads), "lang": "en",
+        "browser":"auto", "format":"auto", "quality":"480"}))
 with subprocess.Popen([app / "Contents/MacOS/Downloadash", f"--user-data-dir={profile}",
                        "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0"]) as child:
     try:
@@ -22,8 +28,12 @@ with subprocess.Popen([app / "Contents/MacOS/Downloadash", f"--user-data-dir={pr
                 main = next((page for page in pages if page.get("type") == "page" and
                              page["url"].endswith("/app.asar/index.html")), None)
                 if main:
-                    subprocess.run(["node", "scripts/capture-mac-window.cjs", main["webSocketDebuggerUrl"],
-                                    "dist/mac-test/Downloadash-mac.png"], check=True, timeout=25)
+                    if live_case:
+                        subprocess.run(["node", "scripts/test-mac-live.cjs", main["webSocketDebuggerUrl"],
+                                        live_case, downloads, app], check=True, timeout=155)
+                    else:
+                        subprocess.run(["node", "scripts/capture-mac-window.cjs", main["webSocketDebuggerUrl"],
+                                        "dist/mac-test/Downloadash-mac.png"], check=True, timeout=25)
                     print("Packaged Downloadash opened its main page")
                     break
             except (OSError, IndexError, ValueError):
