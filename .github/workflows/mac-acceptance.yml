@@ -1,0 +1,35 @@
+name: Verify existing Mac installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos/2.0.20-prep]
+    paths:
+      - .github/workflows/mac-acceptance.yml
+      - scripts/accept-mac-dmg.sh
+      - scripts/test-mac-live.cjs
+      - scripts/check-mac-launch.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: Downloadash-mac-arm64-test
+          run-id: 46845883145
+          github-token: ${{ github.token }}
+          path: input
+      - run: bash scripts/accept-mac-dmg.sh input/Downloadash-2.0.20-mac-arm64-test.dmg 2e58dc45c36ff62e70a187c62fd16c4349eb3164ef32f4b7ce4c684e01af2370
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mac-acceptance-report
+          path: dist/mac-acceptance/report.txt
+          if-no-files-found: warn
