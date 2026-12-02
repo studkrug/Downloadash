@@ -7,11 +7,11 @@ const {execFileSync} = require('node:child_process')
 const {setTimeout:sleep} = require('node:timers/promises')
 const [endpoint, scenario, destination, app] = process.argv.slice(2)
 const sources = {
-  youtube:'https://www.youtube.com/watch?v=BaW_jenozKc',
+  youtube:'https://www.youtube.com/watch?v=jNQXAC9IVRw',
   instagram:'https://www.instagram.com/reel/Chunk8-jurw/',
   pinterest:'https://www.pinterest.com/pin/664281013778109217/',
   vk:'https://vk.com/video205387401_165548505',
-  tiktok:'https://www.tiktok.com/@_le_cannibale_/video/7139980461132074283'
+  tiktok:'https://www.tiktok.com/@pokemonlife22/video/7059698374567611694'
 }
 
 async function run() {
@@ -77,27 +77,42 @@ async function run() {
       await wait("document.querySelector('#queue-count').innerText==='1'")
       return {results,addedToQueue:true}
     }
-    assert.ok(sources[scenario])
+    const audioOnly = scenario === 'vk-mp3'
+    const source = sources[audioOnly || scenario === 'cancel' ? 'vk' : scenario]
+    assert.ok(source)
+    await ui(`window.qaErrors=[];window.downloadash.on('queue-progress',(_,v)=>{
+      if(v.text && /error:|sign in|http error|not available|blocked/i.test(v.text))
+        window.qaErrors.push(v.text.replace(/https?:\\/\\/\\S+/g,'[URL]').slice(0,220))
+    });true`)
     await click('#finder-links')
-    await enter('#link-input',sources[scenario])
+    await enter('#link-input',source)
     await click('#queue-add')
     await wait("!!document.querySelector('.qrow.st-queued .qslot')")
+    if (audioOnly) await click('.qrow [data-mode=audio]')
     await click('.qrow .qslot')
+    if (scenario === 'cancel') {
+      await wait("!!document.querySelector('.qrow.st-active .qslot')",10)
+      await click('.qrow.st-active .qslot')
+      await wait("!!document.querySelector('.qrow.st-cancelled')",20)
+      return {cancelled:true}
+    }
     const state=await wait("document.querySelector('.qrow.st-done,.qrow.st-error,.qrow.st-skipped,.qrow.st-cancelled')?.className",110)
     if (!state.includes('st-done')) {
       const message=await ui("document.querySelector('.qrow .qmeta').innerText+' | '+document.querySelector('.qrow .qnote').innerText")
-      const log=await fs.readFile(path.join(destination,'..','last-download.log'),'utf8').catch(()=> '')
-      const reason=log.split(/\r?\n/).filter(s=>/ERROR:|HTTP Error|sign in|not available|forbidden/i.test(s)).slice(-2)
-        .join(' ').replace(/https?:\/\/\S+/g,'[URL]').slice(0,240)
+      const reason=await ui("window.qaErrors.slice(-2).join(' ').trim()")
       throw new Error(message+' '+reason)
     }
-    const files=(await fs.readdir(destination)).filter(n=>/\.(mp4|mkv|webm|mov)$/i.test(n))
+    const extension=audioOnly ? /\.mp3$/i : /\.(mp4|mkv|webm|mov)$/i
+    const files=(await fs.readdir(destination)).filter(n=>extension.test(n))
     assert.equal(files.length,1)
     const file=path.join(destination,files[0])
     const tools=path.join(app,'Contents/Resources/bin')
     const probe=JSON.parse(execFileSync(path.join(tools,'ffprobe'),['-v','error','-show_entries','stream=codec_type,codec_name:format=duration','-of','json',file]))
-    assert.ok(probe.streams.some(s=>s.codec_type==='video') && Number(probe.format.duration)>0)
-    execFileSync(path.join(tools,'ffmpeg'),['-nostdin','-v','error','-xerror','-i',file,'-map','0:v:0','-map','0:a?','-f','null','-'],{timeout:25000})
+    assert.ok(Number(probe.format.duration)>0)
+    if (audioOnly) assert.ok(probe.streams.some(s=>s.codec_name==='mp3') && !probe.streams.some(s=>s.codec_type==='video'))
+    else assert.ok(probe.streams.some(s=>s.codec_type==='video'))
+    const streams=audioOnly ? ['-map','0:a:0'] : ['-map','0:v:0','-map','0:a?']
+    execFileSync(path.join(tools,'ffmpeg'),['-nostdin','-v','error','-xerror','-i',file,...streams,'-f','null','-'],{timeout:25000})
     return {bytes:(await fs.stat(file)).size,duration:probe.format.duration,streams:probe.streams}
   } finally {
     if (ws.readyState===WebSocket.OPEN) {
