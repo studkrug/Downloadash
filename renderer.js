@@ -7,6 +7,7 @@ const T = {
   ru: {
     'resolution-label':'Разрешение видео','quality-auto':'Авто','quality-up-to':'До','quality-original':'Исходное',
     'quality-pending':'Варианты пока не подтверждены источником','quality-confirmed':'Доступно для выбранного формата',
+    'quality-caption':'Качество','bitrate-caption':'Битрейт','source-qualities':'Доступные разрешения ролика',
     'quality-missing':'нет у источника','bitrate-label':'Битрейт выходного файла','bitrate-unit':'кбит/с',
     'resolution-unavailable':'Выбранного разрешения нет для этого формата. Выберите другое разрешение или «Авто».',
     "paste-links": "Введите название песни, исполнителя или тему видео",
@@ -111,6 +112,7 @@ const T = {
   en: {
     'resolution-label':'Video resolution','quality-auto':'Auto','quality-up-to':'Up to','quality-original':'Original',
     'quality-pending':'Source has not confirmed these resolutions yet','quality-confirmed':'Available for the selected format',
+    'quality-caption':'Quality','bitrate-caption':'Bitrate','source-qualities':'Available video resolutions',
     'quality-missing':'unavailable','bitrate-label':'Output bitrate','bitrate-unit':'kbps',
     'resolution-unavailable':'This resolution is unavailable for the selected format. Choose another resolution or Auto.',
     "paste-links": "Type a song title, artist, or video topic",
@@ -458,7 +460,7 @@ function renderCardQuality(entry){
   const audio=entry.audioOnly
   const fixed=audio ? entry.audioFormat==='wav' : entry.tiktok
   select.parentElement.hidden=audio && fixed
-  const known=entry.levels?.[entry.format]
+  const known=entry.levels?.[entry.formatExplicit ? entry.format : 'auto']
   const selected=audio ? entry.audioBitrate : entry.exactResolution
   const unconfirmed=!audio && !fixed && !known
   const values=audio ? [128,192,256,320] : fixed ? [] : known || [2160,1440,1080,720,480,360,240,144]
@@ -485,13 +487,20 @@ function renderCardQuality(entry){
     }
   }
   select.value=String(selected)
-  select.disabled=uiBusy || fixed || !options.length
+  select.disabled=uiBusy || (audio && fixed) || (!fixed && !options.length)
+  entry.qualityCaption.textContent=t(audio?'bitrate-caption':'quality-caption')
   select.setAttribute('aria-label',t(audio?'bitrate-label':'resolution-label'))
-  select.title=t(audio?'bitrate-label':fixed?'tt-format':unconfirmed?'quality-pending':'quality-confirmed')
+  select.title=t(audio?'bitrate-label':fixed?'tt-format':unconfirmed?'quality-pending':entry.formatExplicit?'quality-confirmed':'source-qualities')
 }
 
 function renderFormats(entry){
   const select=entry.select
+  if(!entry.audioOnly && !entry.formatExplicit && entry.levels && !activeQueue.includes(entry)){
+    const preferred=entry.preferredFormat
+    const sizes=entry.levels[preferred] || []
+    entry.format=entry.formats.includes(preferred) && (!entry.exactResolution || sizes.includes(entry.exactResolution))
+      ? preferred : 'auto'
+  }
   const ids=entry.audioOnly?Object.keys(audioLabels):entry.formats
   const optionKey=lang+'/'+ids.join(',')
   const changed=select.dataset.options!==optionKey
@@ -563,9 +572,9 @@ function addCard(url, title=''){
   const source=tiktok?'TikTok':/youtu/.test(host)?'YouTube':/instag/.test(host)?'Instagram':/pinterest|pin\.it/.test(host)?'Pinterest':'VK'
   const preferred=tiktok?'auto':document.getElementById('format-select').value||'h264'
   const entry={el,url:url.href,source,tiktok,previewId:crypto.randomUUID(),title,state:'queued',audioOnly:false,subtitles:false,
-    format:preferred,formats:[preferred],formatExplicit:false,audioFormat:document.getElementById('audio-format-select').value||'mp3',
+    format:preferred,preferredFormat:preferred,formats:[preferred],formatExplicit:false,audioFormat:document.getElementById('audio-format-select').value||'mp3',
     heading:get('.qtitle'),meta:get('.qmeta'),slot:get('.qslot'),fill:get('.qfill'),track:get('.qtrack'),note:get('.qnote'),
-    select:get('.format-field select'),qualitySelect:get('.quality-field select'),
+    select:get('.format-field select'),qualitySelect:get('.quality-field select'),qualityCaption:get('.quality-caption'),
     exactResolution:0,audioBitrate:0,percent:null}
   el.querySelectorAll('[data-i18n]').forEach(node=>node.textContent=t(node.dataset.i18n))
   el.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{

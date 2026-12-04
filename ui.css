@@ -212,6 +212,7 @@ button:where(.add-link, .qslot, .remove-link, .btn-secondary, .mode-switch > but
   & svg { filter: drop-shadow(0 0 1px var(--mode-glow)); }
 }
 .format-field { position: relative; }
+.quality-caption { position: absolute; bottom: 100%; left: 2px; margin-bottom: 2px; color: var(--sub); font-size: 10px; line-height: 11px; pointer-events: none; }
 .format-field select, .sel { width: 100%; min-width: 0; height: 33px; padding: 0 23px 0 11px; border: 1px solid color-mix(in srgb,var(--text) 15%,transparent); border-radius: 7px; background-color: color-mix(in srgb,var(--panel) 74%,transparent); color: var(--text); font-size: clamp(12px, .93vw, 13.4px); font-weight: 430; cursor: pointer; }
 .format-field select { appearance: none; }
 .format-field select:disabled { opacity: 1; cursor: default; }
