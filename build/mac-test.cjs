@@ -12,7 +12,7 @@ module.exports = {
   mac: {
     target: [{target:'dmg', arch:['arm64']}],
     icon: 'icon.png',
-    artifactName: 'Downloadash-${version}-mac-${arch}-test.${ext}',
+    artifactName: 'Downloadash-${version}-mac-${arch}.${ext}',
     identity: '-',
     hardenedRuntime: false,
     notarize: false,

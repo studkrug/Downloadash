@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(node -p "require('./package.json').version")
-dmg="dist/mac-test/Downloadash-$version-mac-arm64-test.dmg"
+dmg="dist/mac-test/Downloadash-$version-mac-arm64.dmg"
 temp=$(mktemp -d)
 mount="$temp/mount"
 mkdir "$mount"
