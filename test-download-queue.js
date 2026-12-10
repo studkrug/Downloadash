@@ -123,6 +123,7 @@ function harness(options = {}) {
   }
   let diskChecks = 0
   const replacements = {
+    './file-identity.cjs': options.localInfo || options.publishFs ? require('./file-identity.cjs') : {fileDigest:async()=> '0'.repeat(64)},
     electron, 'electron-updater': { autoUpdater: updater },
     './sessions.cjs': {openSessions:()=>({forUrl:()=>options.cookies?'D:/fixture/session.txt':null,finish:()=>{}})},
     './history.cjs': { openHistory: () => (options.openHistory || require('./history.cjs').openHistory)(':memory:') },
@@ -885,7 +886,7 @@ test('a cached file rejected by FFmpeg stays on disk and cannot be opened as a c
   assert.deepEqual(q.files.get(filepath), { bytes: 32, damaged: true })
 })
 
-test('reused MP4 with a readable first frame and missing tail is rejected by the bundled FFmpeg',
+for (const fresh of [true,false]) test((fresh?'fresh':'reused')+' MP4 with a readable first frame and missing tail is rejected by the bundled FFmpeg',
   {skip: !fs.existsSync(path.join(__dirname,'bin','ffmpeg.exe'))}, async () => {
   const ffmpeg = path.join(__dirname,'bin','ffmpeg.exe')
   const temp = fs.realpathSync(require('node:os').tmpdir())
@@ -902,17 +903,40 @@ test('reused MP4 with a readable first frame and missing tail is rejected by the
     q.files.set(filepath,{bytes:partial.length})
     const run = q.start([youtube])
     await tick()
-    q.downloads[0].stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath,__real_download:false})+'\n')
+    q.downloads[0].stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath,__real_download:fresh})+'\n')
     q.downloads[0].emit('close',0)
     await run
     const [result] = q.data('queue-item-done')
     assert.equal(result.result,'error')
+    assert.equal(result.canOpen,false)
+    assert.equal(q.history().totals.ok,0)
     assert.equal(result.unreadableFile,filepath)
     assert.deepEqual(fs.readFileSync(filepath),partial)
   } finally {
     assert.equal(path.dirname(fs.realpathSync(directory)),temp)
     fs.rmSync(filepath,{force:true})
     fs.rmdirSync(directory)
+  }
+})
+
+test('truncated Matroska and WebM do not finish successfully on a zero FFmpeg exit', {skip:process.platform!=='win32'}, async t=>{
+  const dir=await fs.promises.mkdtemp(path.join(require('node:os').tmpdir(),'downloadash-containers-'))
+  t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}))
+  for(const [ext,codec] of [['mkv','libx264'],['webm','libvpx-vp9']]) {
+    const filepath=path.join(dir,'clip.'+ext)
+    require('node:child_process').execFileSync(path.join(__dirname,'bin','ffmpeg.exe'),
+      ['-nostdin','-v','error','-f','lavfi','-i','testsrc2=s=128x72:r=10','-t','3','-c:v',codec,'-g','3',filepath],{windowsHide:true})
+    const original=fs.readFileSync(filepath),partial=original.subarray(0,Math.floor(original.length*0.75))
+    fs.writeFileSync(filepath,partial)
+    const q=harness({settings:{downloadPath:dir},verifyOnDisk:true})
+    q.files.set(filepath,{bytes:partial.length})
+    const run=q.start([youtube])
+    await tick()
+    q.downloads[0].stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath})+'\n')
+    q.downloads[0].emit('close',0)
+    await run
+    assert.equal(q.data('queue-item-done')[0].result,'error',ext)
+    assert.equal(q.history().totals.ok,0)
   }
 })
 
@@ -1292,5 +1316,49 @@ test('only explicit, unambiguous video-only format metadata produces an early au
     q.downloads[i].stdout.emit('data','{}\n'+JSON.stringify(formats)+'\n')
     q.downloads[i].emit('close',0)
     assert.equal((await probe).hasAudio,expected)
+  }
+})
+
+test('download verification compares a finite source duration with decoded playback', {skip:process.platform!=='win32'},async t=>{
+  const dir=await fs.promises.mkdtemp(path.join(require('node:os').tmpdir(),'downloadash-fragment-'))
+  t.after(()=>fs.promises.rm(dir,{recursive:true,force:true,maxRetries:3}))
+  const ff=path.join(__dirname,'bin','ffmpeg.exe'),full=path.join(dir,'full.mp4'),part=path.join(dir,'part.mp4')
+  require('node:child_process').execFileSync(ff,['-v','error','-f','lavfi','-i','testsrc2=s=256x144:r=12','-t','6',
+    '-c:v','libx264','-g','12','-keyint_min','12','-sc_threshold','0','-bf','0','-movflags','+frag_keyframe+empty_moov+default_base_moof',full],{windowsHide:true})
+  const bytes=fs.readFileSync(full),fragments=[]
+  for(let pos=0;pos+8<=bytes.length;){
+    const length=bytes.readUInt32BE(pos)
+    assert.ok(length>=8)
+    if(bytes.toString('ascii',pos+4,pos+8)==='moof') fragments.push(pos)
+    pos+=length
+  }
+  assert.equal(fragments.length,6)
+  fs.writeFileSync(part,bytes.subarray(0,fragments[3]))
+  const cases=[
+    [full,{duration:6},0,true],[part,{duration:6},0,false],
+    [full,{duration:6},144,true],[part,{duration:6},144,false],
+    [part,{duration:4},0,true],[part,{},0,true]
+  ]
+  for(const [i,[file,metadata,resolution,success]] of cases.entries()){
+    const dest=path.join(dir,'out-'+i);fs.mkdirSync(dest)
+    const info=path.join(dir,'metadata-'+i+'.json')
+    fs.writeFileSync(info,JSON.stringify({id:String(i),title:'Control',extractor:'fixture',extractor_key:'Fixture',webpage_url:vk,...metadata,
+      formats:[{format_id:'file',url:require('node:url').pathToFileURL(file).href,ext:'mp4',vcodec:'h264',acodec:'none',width:256,height:144}]}))
+    const q=harness({settings:{downloadPath:dest},localInfo:info})
+    await q.start([{url:vk,format:'auto',exactResolution:resolution}])
+    const item=q.data('queue-item-done').at(-1)
+    assert.equal(item.result,success?'done':'error',JSON.stringify([i,item]))
+    assert.equal(item.canOpen,success)
+    assert.equal(q.history().totals.ok,Number(success))
+    if(!success) assert.equal(item.reason,'incomplete-video')
+    if(!success && resolution) assert.deepEqual(fs.readdirSync(dest),[])
+  }
+  for(const skip of [{is_live:true},{live_status:'post_live'},{section_start:0,section_end:3}]){
+    const q=harness({settings:{downloadPath:dir},verifyOnDisk:true})
+    q.files.set(part,{bytes:fs.statSync(part).size})
+    const run=q.start([youtube]);await tick()
+    q.downloads[0].stdout.emit('data','DOWNLOADASH_FILE '+JSON.stringify({filepath:part,duration:60,...skip})+'\n')
+    q.downloads[0].emit('close',0);await run
+    assert.equal(q.data('queue-item-done')[0].result,'done',JSON.stringify(skip))
   }
 })

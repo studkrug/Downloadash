@@ -12,7 +12,8 @@ Downloadash использует следующие открытые инстр�
 Используется для обработки и конвертации видео/аудио. Вызывается как отдельный процесс, без линковки с кодом приложения.
 - Лицензия: **GPL v3 или новее**. Поставляемая сборка собрана с флагами `--enable-gpl`, `--enable-libx264`, `--enable-libx265` и `--enable-version3`: кодеки libx264/libx265 распространяются под GPL и требуют GPL-лицензирования всего бинарника, а `--enable-version3` поднимает результат до GPL v3. Флаг `--enable-nonfree` не используется, поэтому сборка распространяема.
 - В Windows используется `ffmpeg 8.1-essentials_build` от gyan.dev. [Сборка](https://www.gyan.dev/ffmpeg/builds/) · [Исходники и скрипты сборки](https://github.com/GyanD/codexffmpeg)
-- В тестовую сборку для Apple Silicon входят ffmpeg и ffprobe из пакета Jellyfin FFmpeg 8.1.3-2 для macarm64. [Выпуск и исходники](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)
+- Для анализа локальных медиафайлов в Windows также поставляется ffprobe 9.0.2-full_build от gyan.dev. [Сборка и исходники](https://github.com/GyanD/codexffmpeg)
+- В сборку для Apple Silicon входят ffmpeg и ffprobe из пакета Jellyfin FFmpeg 8.1.3-2 для macarm64. [Выпуск и исходники](https://github.com/jellyfin/jellyfin-ffmpeg/releases/tag/v8.1.3-2)
 - Апстрим: https://ffmpeg.org
 - Текст лицензии: https://ffmpeg.org/legal.html и https://www.gnu.org/licenses/gpl-3.0.html
 

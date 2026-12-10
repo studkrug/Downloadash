@@ -2,6 +2,7 @@ const { BrowserWindow, session } = require('electron')
 const { isIP, BlockList } = require('node:net')
 const { randomUUID } = require('node:crypto')
 const fs = require('node:fs/promises')
+const path = require('node:path')
 const collect = require('./collect-page-images.cjs')
 const { SIGNATURE_BYTES, imageType, safeName, saveImageSelection } = require('./page-image-files.cjs')
 
@@ -21,7 +22,7 @@ function website(value) {
   return u
 }
 
-function registerPageImages(ipcMain, owner, downloadDir, record, revealBatch) {
+function registerPageImages(ipcMain, owner, downloadDir, record, revealBatch, ffmpeg) {
   let isolated, scanWindow, storageReset, scanning = false, origin = '', pageURL = '', cachedBytes = 0
   let generation = 0, transfer = null, previews = new AbortController()
   let lastBatch = null
@@ -241,12 +242,21 @@ function registerPageImages(ipcMain, owner, downloadDir, record, revealBatch) {
         const chunks = file ? [file.bytes] : (await requestImage(url,signal)).body
         return {url,chunks}
       }
-      const {saved, failed, names} = await saveImageSelection([...new Set(ids)], dir, load, expectedType, abort.signal, record)
-      if (names.length && current === generation) lastBatch={id:randomUUID(),dir,names}
+      const sources=[]
+      const {saved, failed, names} = await saveImageSelection([...new Set(ids)], dir, load, expectedType, abort.signal,
+        (name,bytes,digest)=>{
+          const file=path.join(dir,name)
+          sources.push({file,name,bytes,digest})
+          record(name,bytes,file,digest)
+        },ffmpeg)
+      if (names.length && current === generation) lastBatch={id:randomUUID(),dir,names,sources}
       return {saved,failed,dir,batchId:lastBatch?.id}
     } finally { transfer = null; finish() }
   })
   return {
+    batchFiles(id) {
+      return lastBatch && lastBatch.id === id ? lastBatch.sources : []
+    },
     stopSaving() {
       if (!transfer) return
       transfer.abort.abort()

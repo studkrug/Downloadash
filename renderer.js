@@ -33,6 +33,8 @@ const T = {
     "reveal-file": "Показать в папке",
     "remove": "Убрать из очереди",
     "open-failed": `Не удалось показать файл в ${fileManagerRu}. Проверьте папку загрузки.`,
+    "incomplete-video": "Сохранённое видео короче заявленной длительности. Попробуйте скачать его снова.",
+    "incomplete-video-file": "Сохранённое видео короче заявленной длительности. Чтобы скачать его заново, выберите другую папку загрузки. Файл:",
     "unreadable-file": "Не удалось прочитать медиафайл. Чтобы скачать его заново, выберите другую папку загрузки и нажмите «Повторить».",
     "download-all": "Скачать всё",
     "empty-title": "Очередь пуста",
@@ -103,7 +105,7 @@ const T = {
     'h-file':'Файл','h-time':'Дата и время','history-more':'Показать ещё','history-read-error':'Не удалось прочитать историю. Откройте раздел ещё раз.','history-clear-error':'Не удалось очистить историю. Попробуйте ещё раз.','history-write-error':'Не удалось сохранить одну из записей истории.','h-size':'Размер','h-empty':'Пока пусто — скачанные файлы появятся здесь.','btn-history-clear':'Очистить историю',
     'title-about':'О программе','about-sub':'Сохраняйте видео и аудио из YouTube, TikTok, Instagram, Pinterest и ВКонтакте. В разделе «Изображения» можно выбрать и сохранить картинки с веб-страницы.',
     'about-welcome':'Как скачать видео','about-release':'Что нового',
-    'about-license':'Лицензия MIT','about-disclaimer':'Дисклеймер','about-thirdparty':'Сторонние компоненты',
+    'verify-file':'Проверяем файл…','about-license':'Лицензия MIT','about-disclaimer':'Дисклеймер','about-thirdparty':'Сторонние компоненты',
     'about-stack':'Использует yt-dlp, FFmpeg, Deno, Electron','about-studio':'Производство «Студия Круг» · 2026',
     'status-busy':'Уже идёт скачивание.','preparing':'Подготовка...','merging':'Объединение...','queue-of':' из ',
     'update-checking':'Проверяем обновления…','update-downloading':'Загружается обновление…',
@@ -138,6 +140,8 @@ const T = {
     "reveal-file": "Show in folder",
     "remove": "Remove from queue",
     "open-failed": `Could not show the file in ${fileManagerEn}. Check the download folder.`,
+    "incomplete-video": "The saved video is shorter than the reported duration. Try downloading it again.",
+    "incomplete-video-file": "The saved video is shorter than the reported duration. Choose another download folder to retry. File:",
     "unreadable-file": "The media file could not be read. To download a new copy, choose a different download folder and click Retry.",
     "download-all": "Download all",
     "empty-title": "Queue is empty",
@@ -208,7 +212,7 @@ const T = {
     'h-file':'File','h-time':'Date and time','history-more':'Show more','history-read-error':'Could not read history. Reopen this section to retry.','history-clear-error':'Could not clear history. Please try again.','history-write-error':'A download could not be added to history.','h-size':'Size','h-empty':'Empty for now — downloaded files will appear here.','btn-history-clear':'Clear history',
     'title-about':'About','about-sub':'Save video and audio from YouTube, TikTok, Instagram, Pinterest and VK. Use Images to select and save pictures from a web page.',
     'about-welcome':'How to download','about-release':'What\'s new',
-    'about-license':'MIT License','about-disclaimer':'Disclaimer','about-thirdparty':'Third-party components',
+    'verify-file':'Verifying file…','about-license':'MIT License','about-disclaimer':'Disclaimer','about-thirdparty':'Third-party components',
     'about-stack':'Uses yt-dlp, FFmpeg, Deno, Electron','about-studio':'Made by Studio Krug · 2026',
     'status-busy':'Download already in progress.','preparing':'Preparing...','merging':'Merging...','queue-of':' of ',
     'update-checking':'Checking for updates…','update-downloading':'Downloading update…',
@@ -614,6 +618,7 @@ function addCard(url, title=''){
     entry.fileError=started?'':'drag-failed'
     setRowState(entry,entry.state)
   }
+  get('.send-converter').onclick=()=>converterUI.open('card',entry.itemId)
   get('.file-grip').ondragstart=dragFile
   get('.drag-handle').ondragstart=dragFile
   entry.slot.onclick=async()=>{
@@ -643,6 +648,7 @@ function retryLabel(entry){
 }
 const retryNotes={'tt-delivery':'retry-file','download-access':'retry-refused','tt-network':'retry-connection','download-network':'retry-connection'}
 function activeLabel(entry){
+  if(entry.verifying) return t('verify-file')
   const status=entry.autoRetry?t('retry-running'):t('downloading')
   if(entry.percent===null) return status
   return entry.autoRetry?status+' · '+entry.percent+'%':entry.percent+'%'
@@ -660,6 +666,7 @@ function setRowState(entry,state){
     grip.title=draggable?t('drag-tip'):''
   }
   find('.drag-handle').hidden=!draggable
+  find('.send-converter').hidden=!draggable
   const size=entry.bytes && done?displaySize(entry.bytes):''
   const waiting=state==='retry-wait'
   const stateLabel=done?entry.extension?.toUpperCase():waiting?retryLabel(entry):state==='active'?activeLabel(entry):t(rowStates[state])
@@ -695,7 +702,7 @@ function setRowState(entry,state){
   const reason=(state==='error'||state==='skipped') && (entry.reason||'download-failed')
   const silentHint=state==='queued' && entry.audioOnly && (entry.confirmedSilent?'no-audio':entry.previewSilent?'preview-no-audio':'')
   let note=''
-  if(unreadable) note=t('unreadable-file')+' '+unreadable
+  if(unreadable) note=t(entry.reason==='incomplete-video'?'incomplete-video-file':'unreadable-file')+' '+unreadable
   else if(waiting) note=t(retryNotes[entry.reason]||'retry-after-failure')
   else if(entry.fileError) note=t(entry.fileError)
   else if(entry.stopFailed) note=t('row-stop-failed')
@@ -833,7 +840,7 @@ desktop.on('queue-item-start', (e,{index,itemId,retry})=>{
   activeEntry=activeQueue[index]
   if(activeEntry){
     activeEntry.itemId=itemId; activeEntry.stopFailed=false; activeEntry.reason=''; activeEntry.unreadableFile=null
-    activeEntry.autoRetry=!!retry;activeEntry.transferBytes=0
+    activeEntry.verifying=false;activeEntry.autoRetry=!!retry;activeEntry.transferBytes=0
     setRowProgress(activeEntry,null)
     setRowState(activeEntry,'active')
     renderQueueStatus()
@@ -847,8 +854,13 @@ desktop.on('queue-cancel-failed', (e,{itemId})=>{
   }
 })
 
-desktop.on('queue-progress', (e,{index,text,percent})=>{
+desktop.on('queue-progress', (e,{index,text,percent,phase})=>{
   if(!activeEntry || activeEntry!==activeQueue[index]) return
+  if(phase==='verify'){
+    activeEntry.verifying=true
+    setRowProgress(activeEntry,100)
+    return
+  }
   if(Number.isFinite(percent)){
     setRowProgress(activeEntry,Math.max(activeEntry.percent??0,percent))
     return

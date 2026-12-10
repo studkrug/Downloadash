@@ -5,6 +5,7 @@ const path = require('path')
 const fs = require('fs')
 const os = require('os')
 const { StringDecoder } = require('node:string_decoder')
+const {fileDigest} = require('./file-identity.cjs')
 const { isSupportedUrl, isYouTubeUrl, normalizeOptions, availableFormats, videoResolutions, variantName, buildArgs } = require('./download-args')
 const {isTikTokUrl, resolveTikTokUrl, classifyTikTokFailure, classifyPublicDownloadFailure, isRetryableDownloadFailure} = require('./tiktok.cjs')
 
@@ -48,9 +49,16 @@ function saveSettings(s) {
 let settings = loadSettings()
 let mainWindow = null
 const pageImages = require('./page-images.cjs').registerPageImages(
-  ipcMain, () => mainWindow?.webContents, () => settings.downloadPath, (name, bytes) => history().add(name,true,bytes),
-  require('./reveal-image-batch.cjs').revealImageBatch
+  ipcMain, () => mainWindow?.webContents, () => settings.downloadPath, (name, bytes, file, digest) => history().add(name,true,bytes,file,'image',digest),
+  require('./reveal-image-batch.cjs').revealImageBatch, FFMPEG
 )
+const converter = require('./converter-ipc.cjs').registerConverter({
+  ipcMain, window:()=>mainWindow, dialog, shell, history, downloadDir:()=>settings.downloadPath,
+  completedFile:async (owner,id)=>{
+    const file=await completedFile(owner,id,IS_MAC)
+    return file && {file,name:path.basename(file),digest:completedByOwner.get(owner)?.get(id)?.digest}
+  }, pageImages, ffmpeg:FFMPEG, ffprobe:path.join(binDir,IS_MAC?'ffprobe':'ffprobe.exe')
+})
 let exitPromptOpen = false
 let exitAfterQueue = null
 let updateStatus = 'idle'
@@ -91,9 +99,9 @@ function createWindow() {
   const owner = win.webContents
   let waitingToClose = false
   owner.once('destroyed', () => { cancelLinkPreviews(owner); cancelYouTubeSearch() })
-  owner.on('render-process-gone', () => { cancelLinkPreviews(owner); cancelYouTubeSearch(); pageImages.dispose() })
+  owner.on('render-process-gone', () => { cancelLinkPreviews(owner); cancelYouTubeSearch(); pageImages.dispose(); converter.dispose() })
   mainWindow.on('close', event => {
-    if (isDownloading) {
+    if (isDownloading || converter.busy()) {
       event.preventDefault()
       confirmQueueExit(() => win.close())
       return
@@ -112,26 +120,27 @@ function createWindow() {
       }
     }
   })
-  mainWindow.on('closed', () => { pageImages.dispose(); mainWindow = null })
+  mainWindow.on('closed', () => { pageImages.dispose(); converter.dispose(); mainWindow = null })
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   if (!IS_MAC) mainWindow.setMenu(null)
 }
 
 async function confirmQueueExit(exit) {
   if (exitPromptOpen || exitAfterQueue) return
-  if (!isDownloading) return exit()
+  if (!isDownloading && !converter.busy()) return exit()
   exitPromptOpen = true
   try {
     const english = settings.lang === 'en'
     const { response } = await dialog.showMessageBox(mainWindow, {
       type: 'warning', title: 'Downloadash',
-      message: english ? 'Stop downloading and exit?' : 'Остановить загрузку и выйти?',
-      detail: english ? 'The current download will stop. Remaining items will be removed from the queue.'
+      message: converter.busy() ? (english ? 'Stop active tasks and exit?' : 'Остановить текущие задачи и выйти?') : english ? 'Stop downloading and exit?' : 'Остановить загрузку и выйти?',
+      detail: converter.busy() ? (english ? 'Unfinished conversions will be cancelled.' : 'Незавершённые конвертации будут отменены.') : english ? 'The current download will stop. Remaining items will be removed from the queue.'
         : 'Текущая загрузка остановится. Оставшиеся ссылки будут удалены из очереди.',
-      buttons: english ? ['Continue downloading', 'Stop and exit'] : ['Продолжить загрузку', 'Остановить и выйти'],
+      buttons: converter.busy() ? (english ? ['Continue','Stop and exit'] : ['Продолжить','Остановить и выйти']) : english ? ['Continue downloading', 'Stop and exit'] : ['Продолжить загрузку', 'Остановить и выйти'],
       defaultId: 0, cancelId: 0, noLink: true
     })
     if (response !== 1) return
+    await converter.stop()
     if (!isDownloading) return exit()
     exitAfterQueue = exit
     retryWait?.wake()
@@ -686,35 +695,65 @@ async function getMediaFile(directory, filename) {
   }
 }
 
-async function checkDownloadedMedia(item, media, audioOnly, fresh, exactResolution) {
+function expectedVideoDuration(metadata) {
+  if (metadata.is_live || (metadata.live_status && metadata.live_status!=='not_live') ||
+      metadata.section_start!=null || metadata.section_end!=null) return
+  if (Number.isFinite(metadata.duration) && metadata.duration>0) return metadata.duration
+}
+
+async function checkDownloadedMedia(item, media, audioOnly, exactResolution, expectedSeconds) {
   const args = ['-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', '-abort_on', 'empty_output_stream',
     '-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,avi,flv,live_flv,ogg,mpegts,mpeg,mpegvideo,asf,mp3,aac,flac,wav,aiff,caf',
     '-i', media.file, '-map', audioOnly ? '0:a:0' : '0:V:0']
-  // Decode one frame after a fresh transfer and the entire stream when reusing an existing file.
-  if (fresh) args.push(audioOnly ? '-frames:a' : '-frames:v', '1')
-  else if (!audioOnly) args.push('-map', '0:a:0?')
+  if (!audioOnly) args.push('-map', '0:a:0?')
   if (exactResolution) args.push('-c:v', 'wrapped_avframe', '-f', 'framecrc', '-')
-  else args.push('-f', 'null', '-')
+  else {
+    if(expectedSeconds) args.push('-progress','pipe:1','-nostats')
+    args.push('-f', 'null', '-')
+  }
+  const readOutput=!!(exactResolution || expectedSeconds)
   const proc = spawn(FFMPEG, args, { detached: IS_MAC, windowsHide: true,
-    stdio:['ignore',exactResolution?'pipe':'ignore',audioOnly?'pipe':'ignore'] })
+    stdio:['ignore',readOutput?'pipe':'ignore','pipe'] })
   item.proc = proc
-  let actualResolution
-  const flushDimensions = exactResolution && readLines(proc.stdout, line=>{
-    const match = /^#dimensions 0:\s*(\d+)x(\d+)/.exec(line)
-    if(match) actualResolution=Math.min(Number(match[1]),Number(match[2]))
+  let actualResolution, endSeconds
+  const timeBases=new Map()
+  const flushOutput = readOutput && readLines(proc.stdout, line=>{
+    if (!exactResolution) {
+      const match=/^out_time_us=(\d+)$/.exec(line)
+      if(match) endSeconds=Math.max(endSeconds||0,Number(match[1])/1e6)
+      return
+    }
+    const dimensions=/^#dimensions 0:\s*(\d+)x(\d+)/.exec(line)
+    if(dimensions) actualResolution=Math.min(Number(dimensions[1]),Number(dimensions[2]))
+    if(!expectedSeconds) return
+    // framecrc already reports decoded packets for the exact-resolution check.
+    const base=/^#tb (\d+): (\d+)\/(\d+)/.exec(line)
+    if(base) timeBases.set(base[1],Number(base[2])/Number(base[3]))
+    const packet=/^(\d+),\s*-?\d+,\s*(-?\d+),\s*(\d+),/.exec(line)
+    if(packet && timeBases.has(packet[1])) {
+      endSeconds=Math.max(endSeconds||0,(Number(packet[2])+Number(packet[3]))*timeBases.get(packet[1]))
+    }
   })
-  let missingAudio = false
-  const flush = audioOnly && readLines(proc.stderr, line => {
-    if (/^Stream map .* matches no streams\./.test(line)) missingAudio = true
+  // Some demuxers log a premature EOF at error level but still exit successfully.
+  let decodeError = false, missingAudio = false
+  const flush = readLines(proc.stderr, line => {
+    if (line.trim()) decodeError = true
+    if (audioOnly && /^Stream map .* matches no streams\./.test(line)) missingAudio = true
   })
   try {
     return await new Promise((resolve, reject) => {
       proc.once('error', reject)
       proc.once('close', code => {
-        if (flush) flush()
-        if (flushDimensions) flushDimensions()
-        if (code===0 && exactResolution && actualResolution!==exactResolution) return resolve('wrong-resolution')
-        resolve(code === 0 ? 'readable' : missingAudio ? 'missing-audio' : 'unreadable')
+        flush()
+        if (flushOutput) flushOutput()
+        if (code!==0 || decodeError) return resolve(missingAudio?'missing-audio':'unreadable')
+        if(expectedSeconds) {
+          if(!Number.isFinite(endSeconds)) return resolve('unreadable')
+          // Allow rounded source durations, encoder delay and segment boundaries.
+          const tolerance=Math.max(1.25,Math.min(5,expectedSeconds*0.01))
+          if(expectedSeconds-endSeconds>tolerance) return resolve('incomplete')
+        }
+        resolve(exactResolution && actualResolution!==exactResolution?'wrong-resolution':'readable')
       })
     })
   } finally {
@@ -976,7 +1015,7 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
         '--print','pre_process:'+audioFormatsPrefix+'%(formats.:.{vcodec,acodec,ext,has_drm})j',
         '--print','post_process:'+audioSourcePrefix+'%(filepath)j'
       ] : []),
-      '--print', 'after_move:' + filePrefix + '%(.{title,filepath,__real_download})j',
+      '--print', 'after_move:' + filePrefix + '%(.{title,filepath,duration,is_live,live_status,section_start,section_end})j',
       ...buildArgs(url, withCookies, { ...options, format }, {ffmpeg:FFMPEG, cookiesPath:jar, downloadPath:workingDirectory,
         subtitlePath:options.exactResolution ? downloadPath : undefined, outputTemplate, pluginDir:TIKTOK_PLUGINS})
     ]
@@ -984,11 +1023,11 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
     item.proc = proc
     let output = ''
     let finalPath = ''
+    let expectedSeconds
     let audioSource = ''
     let existingAudio = ''
     let declaredSilent = false
     let reusedPath = ''
-    let fresh = false
     let streams = new Map()
     let planReady = false
     function logLine(line) {
@@ -1038,7 +1077,7 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
           const metadata = JSON.parse(line.slice(filePrefix.length))
           updateTitle(metadata.title)
           finalPath = metadata.filepath
-          fresh = metadata.__real_download === true
+          if(!options.audioOnly) expectedSeconds=expectedVideoDuration(metadata)
         } else {
           logLine(line)
         }
@@ -1069,7 +1108,8 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
         delete env.DOWNLOADASH_AUDIO_DESTINATION
         continue
       }
-      const valid = prior.bytes > 0 && await checkDownloadedMedia(item,prior,true,false) === 'readable'
+      event.reply('queue-progress',{index:item.index,text:'',phase:'verify'})
+      const valid = prior.bytes > 0 && await checkDownloadedMedia(item,prior,true) === 'readable'
       if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
       const current = await getMediaFile(downloadPath,existingAudio)
       if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
@@ -1089,9 +1129,15 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
       let media = await getMediaFile(workingDirectory, finalPath)
       if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
       if (media) {
-        const verified = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, fresh, options.exactResolution)
+        event.reply('queue-progress',{index:item.index,text:'',phase:'verify'})
+        const verified = media.bytes > 0 && await checkDownloadedMedia(item, media, options.audioOnly, options.exactResolution,expectedSeconds)
+        if(verified==='incomplete'){
+          item.reason='incomplete-video'
+          if(!options.exactResolution) item.unreadableFile=media.file
+          return 'error'
+        }
         if(verified==='wrong-resolution'){ item.reason='resolution-unavailable'; return 'error' }
-        let readable = verified === 'readable'
+        let readable = verified === 'readable' && sameMedia(media,await getMediaFile(workingDirectory,media.file))
         if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
         if (options.audioOnly || options.exactResolution) {
           if (!readable || (options.audioOnly && path.extname(media.file).slice(1).toLowerCase() !== options.audioFormat)) return 'error'
@@ -1101,7 +1147,8 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
           if (!media) return 'error'
           if (published.existing) {
             if (exitAfterQueue || item.cancelBeforeStart) return 'cancelled'
-            const existing = media.bytes > 0 && await checkDownloadedMedia(item,media,options.audioOnly,false,options.exactResolution)
+            const existing = media.bytes > 0 && await checkDownloadedMedia(item,media,options.audioOnly,options.exactResolution,expectedSeconds)
+            if(existing==='incomplete'){item.reason='incomplete-video';item.unreadableFile=media.file;return 'error'}
             if(existing==='wrong-resolution'){item.reason='resolution-unavailable'; return 'error'}
             readable = existing==='readable'
             if (!sameMedia(media,await getMediaFile(downloadPath,media.file))) readable = false
@@ -1124,10 +1171,10 @@ async function downloadMedia(event, item, url, options, jar, tiktok, workingDire
     if (options.audioOnly && audioSource &&
         /^ERROR: Postprocessing:.*(?:unable to obtain file audio codec|does not contain any audio|no audio streams?|audio stream not found|conversion failed)/im.test(output)) {
       const media = await getMediaFile(workingDirectory,audioSource)
-      if (media?.bytes && await checkDownloadedMedia(item,media,true,true) === 'missing-audio') {
+      if (media?.bytes && await checkDownloadedMedia(item,media,true) === 'missing-audio') {
         if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
         // A missing stream alone cannot distinguish an intact silent video from a damaged container.
-        if (await checkDownloadedMedia(item,media,false,false) === 'readable') item.reason = 'no-audio'
+        if (await checkDownloadedMedia(item,media,false) === 'readable') item.reason = 'no-audio'
       }
       if (exitAfterQueue || item.cancelBeforeStart || item.stopRequest && await item.stopRequest) return 'cancelled'
       if (item.reason === 'no-audio') return 'error'
@@ -1226,7 +1273,7 @@ ipcMain.on('download-queue', async (event, urls) => {
       let historySaved = true
       if (result !== 'cancelled' && result !== 'skipped') {
         const name = item.title || (item.media ? path.basename(item.media.file) : new URL(row.url).hostname)
-        try { history().add(name, result === 'done', item.media?.bytes) }
+        try { history().add(name, result === 'done', item.media?.bytes, item.media?.file, row.audioOnly ? 'audio' : 'video',item.media?.digest) }
         catch { historySaved = false }
       }
       event.reply('queue-item-done', {
@@ -1264,12 +1311,19 @@ ipcMain.on('download-queue', async (event, urls) => {
       let result
       try {
         result = await downloadOne(event,item,row.url,{...options,...row})
+        if (result === 'done' && item.media) {
+          item.resolveController = new AbortController()
+          item.media.digest = await fileDigest(item.media.file,item.resolveController.signal)
+          if (!sameMedia(item.media,await getMediaFile(item.media.root,item.media.file))) result = 'error'
+        }
       } catch (error) {
         event.reply('queue-progress',{index,text:'[error] '+error.message+'\n'})
         if (error.code === 'ENOSPC') item.reason='disk-full'
         if (error.code === 'EACCES' || error.code === 'EPERM') item.reason='folder-write'
         result = 'error'
       }
+      if (item.cancelBeforeStart || exitAfterQueue) result = 'cancelled'
+      if (result !== 'done') delete item.media
       activeDownload = null
       if (result==='error' && item.autoRetryEligible && !job.retryAt && !exitAfterQueue && !item.cancelBeforeStart) {
         const retry={row,index,itemId,title:item.title,owner:event.sender,retryAt:Date.now()+RETRY_DELAY_MS}

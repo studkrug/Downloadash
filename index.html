@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; media-src blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Downloadash</title>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="page-images.css">
+  <link rel="stylesheet" href="converter.css">
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -34,6 +35,7 @@
       <symbol id="i-external" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 10 7-10 7z"/></symbol>
       <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.5" r="1.2"/><path d="m4 17 5-5 3 3 4-5 5 6"/></symbol>
+      <symbol id="i-convert" viewBox="0 0 24 24"><path d="M3.5 8H20l-4-4m4 12H3.5l4 4"/></symbol>
     </defs>
   </svg>
   <div class="drag-strip"></div>
@@ -48,6 +50,7 @@
       <nav class="rail">
         <button class="rail-btn active" data-screen="home" aria-current="page"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="title-downloads">Видео и аудио</span></button>
         <button class="rail-btn" data-screen="images"><svg aria-hidden="true"><use href="#i-images"/></svg><span data-i18n="title-images">Изображения</span></button>
+        <button class="rail-btn" data-screen="converter"><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="title-converter">Конвертер</span></button>
         <button class="rail-btn" data-screen="history"><svg aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="title-history">История</span></button>
         <button class="rail-btn" data-screen="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="title-settings">Настройки</span></button>
         <button class="rail-btn rail-about" data-screen="about"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="title-about">О программе</span></button>
@@ -115,6 +118,7 @@
           <div class="image-tools">
             <div class="image-result">
               <span id="image-status" role="status"></span>
+              <button class="cv-action" id="image-convert" hidden><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="cv-send">Конвертировать</span></button>
               <button id="image-reveal" type="button" class="btn-secondary" hidden><svg aria-hidden="true"><use href="#i-folder-v2"/></svg><span data-i18n="reveal-file">Показать в папке</span></button>
             </div>
             <div class="image-actions">
@@ -237,6 +241,23 @@
         </section>
 
         <!-- ═══ О ПРОГРАММЕ ═══ -->
+        <section class="screen" id="screen-converter" aria-labelledby="cv-title">
+          <h1 class="screen-title" id="cv-title" data-i18n="title-converter">Конвертер</h1>
+          <div class="cv-tools">
+            <button class="btn-secondary" id="cv-library" data-i18n="cv-library">Из загрузок</button>
+            <button class="text-action" id="cv-browse"><svg aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="cv-disk">С диска</span></button>
+          </div>
+          <div class="cv-body">
+            <div id="cv-empty"><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="cv-drop">Перетащите сюда файлы</span></div>
+            <div id="cv-groups"></div>
+            <div id="cv-feedback" role="status"></div>
+            <div id="cv-locate"></div>
+          </div>
+          <div class="cv-footer">
+            <div><span class="folder-label" data-i18n="cv-save-to">Сохранить в</span><button id="cv-folder" class="text-action"><svg aria-hidden="true"><use href="#i-folder-v2"/></svg><span></span></button><button id="cv-reset" class="text-action" data-i18n="cv-reset" hidden>Сбросить</button></div>
+            <button class="cv-action" id="cv-start" disabled>Конвертировать</button>
+          </div>
+        </section>
         <section class="screen" id="screen-about">
           <div class="screen-title" data-i18n="title-about">О программе</div>
           <div class="platform-icons" id="pf-row"></div><div class="about-sub" data-i18n="about-sub">Сохраняйте видео и аудио из YouTube, TikTok, Instagram, Pinterest и ВКонтакте. В разделе «Изображения» можно выбрать и сохранить картинки с веб-страницы.</div>
@@ -256,6 +277,16 @@
       </div>
     </main>
   </div>
+  <dialog id="cv-picker" aria-labelledby="cv-pick-title"><div class="cv-picker-head"><h2 id="cv-pick-title" data-i18n="cv-library">Из загрузок</h2><button id="cv-close" class="text-action"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="cv-filters"><input type="search" id="cv-query"><select class="sel" id="cv-kind"></select></div>
+    <div id="cv-choices"></div><div class="cv-picker-foot"><button class="text-action" id="cv-more" data-i18n="history-more" hidden>Показать ещё</button><span id="cv-count" role="status"></span><button class="cv-action" id="cv-add" data-i18n="cv-add" disabled>Добавить</button></div>
+  </dialog>
+  <dialog id="cv-viewer" aria-labelledby="cv-view-title">
+    <div class="cv-picker-head"><h2 id="cv-view-title"></h2><button class="text-action" id="cv-view-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="cv-stage"></div>
+    <div id="cv-view-meta"></div><div id="cv-view-formats"></div>
+    <div class="cv-picker-foot"><span id="cv-view-status" role="status"></span><button class="cv-action" id="cv-view-select"></button></div>
+  </dialog>
   <dialog id="doc-overlay" aria-labelledby="doc-title"><div class="doc-head">
     <b id="doc-title"></b><button id="doc-close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div id="doc-body"></div>
@@ -309,6 +340,7 @@
       </div>
       <div class="final-mode" hidden><span class="done-label"><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="row-done">Скачано</span></span>
         <span class="drag-handle"><svg aria-hidden="true"><use href="#i-grip"/></svg><span data-i18n="drag-file">Перетащить файл</span></span></div>
+      <button class="cv-action send-converter" hidden><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="cv-send">Конвертировать</span></button>
       <button class="qslot"></button>
       <button class="remove-link"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       <div class="qprogress" hidden><div class="qtrack" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="qfill"></div></div></div>
@@ -319,6 +351,8 @@
   <script src="youtube-search-ui.js"></script>
   <script src="renderer.js"></script>
   <script src="quick-tour.js"></script>
+  <script src="converter-preview.js"></script>
+  <script src="converter-ui.js"></script>
   <script src="page-images-ui.js"></script>
 </body>
 </html>

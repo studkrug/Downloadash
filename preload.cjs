@@ -1,4 +1,4 @@
-const {contextBridge, ipcRenderer} = require('electron')
+const {contextBridge, ipcRenderer, webUtils} = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const {isSupportedUrl} = require('./download-args')
@@ -10,6 +10,8 @@ const queries = new Set(['get-history','clear-history','get-download-path','get-
 const events = new Set(['link-preview','cookies-result','queue-started','queue-item-start','queue-item-title','queue-retry-scheduled','queue-cancel-failed','queue-progress','queue-item-done','queue-finished','queue-error','update-status'])
 const documents = new Map([['license','LICENSE.md'],['disclaimer','DISCLAIMER.md'],['thirdparty','THIRD-PARTY.md']])
 for (const query of ['scan-page-images','clear-page-images','preview-page-image','save-page-images','reveal-saved-images']) queries.add(query)
+for (const action of ['card','batch','browse','folder','library','pick','locate','start','cancel','reveal','preview','preview-close']) queries.add('converter-'+action)
+events.add('converter-progress')
 events.add('page-images-progress')
 queries.add('youtube-search')
 queries.add('get-onboarding-done')
@@ -18,6 +20,7 @@ commands.add('cancel-youtube-search')
 
 contextBridge.exposeInMainWorld('downloadash', {
   version, platform:process.platform, isSupportedUrl, isTikTokUrl,
+  dropConverterFiles(files) { return ipcRenderer.invoke('converter-drop',files.map(file=>webUtils.getPathForFile(file)).filter(Boolean)) },
   send(channel,...args){
     if(commands.has(channel)) ipcRenderer.send(channel,...args)
   },

@@ -42,3 +42,4 @@ python3 scripts/check-mac-launch.py "$app" "$temp/profile-bitrate" bitrate
 python3 scripts/test-fragment-speed.py "$bin"
 node test-queue-ui.js "$res/app.asar"
 node test-page-images-ui.cjs "$res/app.asar"
+node test-converter-ui.cjs "$res/app.asar" "$bin"

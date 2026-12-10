@@ -120,6 +120,7 @@
     else if (!stage && cards.length) info = t('image-count') + ' · ' + cards.length + (limited ? '. '+t('image-limited') : '')
     if (outcome?.revealNotice) info += ' · '+t(outcome.revealNotice)
     el('image-status').textContent = info
+    el('image-convert').hidden = !outcome?.batchId
     el('image-reveal').hidden = !outcome?.batchId
     el('image-reveal').disabled = !!outcome && revealing===outcome
     renderProgress()
@@ -258,6 +259,7 @@
     for (const card of cards) card.check.disabled = false
     refresh()
   }
+  el('image-convert').onclick = () => { if(outcome?.batchId) converterUI.open('batch',outcome.batchId) }
   el('image-reveal').onclick = async () => {
     const batch=outcome
     if (!batch?.batchId || revealing===batch) return

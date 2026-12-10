@@ -1,6 +1,6 @@
 {
   "name": "downloadash",
-  "version": "2.0.21",
+  "version": "2.1.0",
   "description": "Downloadash video and audio downloader",
   "author": "studkrug",
   "main": "startup.cjs",
@@ -46,7 +46,15 @@
       "reveal-image-batch.cjs",
       "page-images-ui.js",
       "page-images.css",
+      "converter.cjs",
+      "image-frames.cjs",
+      "image-validation.cjs",
+      "converter-ipc.cjs",
+      "converter-ui.js",
+      "converter-preview.js",
+      "converter.css",
       "history.cjs",
+      "file-identity.cjs",
       "startup.cjs",
       "sessions.cjs",
       "preload.cjs",
@@ -92,6 +100,7 @@
         "filter": [
           "yt-dlp.exe",
           "ffmpeg.exe",
+          "ffprobe.exe",
           "deno.exe"
         ]
       }

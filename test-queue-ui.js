@@ -308,6 +308,8 @@ app.whenReady().then(async () => {
       })()`),true)
       if(percent===64) await capture('.st-active','progress-ru-dark')
     }
+    signal('queue-progress',{index:0,text:'',phase:'verify'})
+    await until(()=>page("document.querySelector('.st-active .qmeta').textContent.includes('Проверяем файл')"),'Missing verification status')
     await click('.st-active .qslot')
     await click('.qrow .qslot')
     await until(() => matching('cancel-download').length > 0, 'No cancellation request')

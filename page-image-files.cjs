@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
-const { randomUUID } = require('node:crypto')
+const { randomUUID, createHash } = require('node:crypto')
+const { validateSavedImage } = require('./image-validation.cjs')
 const { constants, createWriteStream } = require('node:fs')
 const { pipeline } = require('node:stream/promises')
 const SIGNATURE_BYTES = 2048
@@ -53,8 +54,9 @@ async function publish(dir, name, temp) {
     }
   }
 }
-async function saveImage(dir, url, chunks, expectedType, publishTurn, signal) {
+async function saveImage(dir, url, chunks, expectedType, publishTurn, signal, ffmpeg) {
   const temp = path.join(dir,'.downloadash-' + randomUUID() + '.part')
+  const hash = createHash('sha256')
   let head = Buffer.alloc(0), bytes = 0
   function checkedType() {
     const type = imageType(head)
@@ -68,22 +70,24 @@ async function saveImage(dir, url, chunks, expectedType, publishTurn, signal) {
         if (head.length === SIGNATURE_BYTES) checkedType()
       }
       bytes += chunk.length
+      hash.update(chunk)
       yield chunk
     }
   }
   try {
-    await pipeline(inspected(),createWriteStream(temp,{flags:'wx'}))
+    await pipeline(inspected(),createWriteStream(temp,{flags:'wx'}),{signal})
     const type = checkedType()
+    await validateSavedImage(type,temp,bytes,ffmpeg,signal)
     if (publishTurn) await publishTurn
     signal?.throwIfAborted()
-    return {name:await publish(dir,safeName(url,type),temp),bytes}
+    return {name:await publish(dir,safeName(url,type),temp),bytes,digest:hash.digest('hex')}
   } finally { await fs.rm(temp,{force:true}) }
 }
-async function saveImageSelection(ids, dir, load, expectedType, signal, record) {
+async function saveImageSelection(ids, dir, load, expectedType, signal, record, ffmpeg) {
   const saved = [], failed = [], names = []
   async function transfer(id, publishTurn) {
     const {url, chunks} = await load(id)
-    return saveImage(dir, url, chunks, expectedType, publishTurn, signal)
+    return saveImage(dir, url, chunks, expectedType, publishTurn, signal, ffmpeg)
   }
   for (let offset = 0; offset < ids.length && !signal.aborted; offset += 3) {
     const group = ids.slice(offset, offset + 3)
@@ -94,12 +98,12 @@ async function saveImageSelection(ids, dir, load, expectedType, signal, record) 
     results.forEach((result, index) => {
       const id = group[index]
       if (result.status === 'rejected') { failed.push(id); return }
-      const {name, bytes} = result.value
+      const {name, bytes, digest} = result.value
       saved.push(id)
       names.push(name)
-      try { record(name, bytes) } catch {}
+      try { record(name, bytes, digest) } catch {}
     })
   }
   return {saved, failed, names}
 }
-module.exports = {SIGNATURE_BYTES, imageType, safeName, saveImage, saveImageSelection}
+module.exports = {SIGNATURE_BYTES, imageType, safeName, saveImage, saveImageSelection, publish}

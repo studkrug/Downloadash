@@ -41,7 +41,9 @@ if (!process.versions.electron) {
         ['/mark.svg', {bytes:Buffer.from(art('purple')),type:'image/svg+xml',name:'mark.svg'}]
       ])
       const mixedPage = [...mixedFiles.keys()].map(url=>'<img data-original="'+url+'">').join('')
+      mixedFiles.set('/broken.png',{bytes:pixel(10).toPNG().subarray(0,33),type:'image/png',name:'broken.png'})
       const pages = new Map([
+        ['/broken-image','<img data-original="/broken.png"><img data-original="/second.png">'],
         ['/',html], ['/empty','<p>Empty</p>'], ['/mixed',mixedPage],
         ['/partial','<img src="/plain.svg"><a href="/absent.jpg">Missing file</a>'],
         ['/none-saved','<a href="/absent.jpg">Missing file</a>'],
@@ -79,7 +81,9 @@ if (!process.versions.electron) {
         'get-lang':'ru','get-theme':'dark','get-onboarding-done':true})) ipcMain.handle(channel,()=>result)
       let destination=folder, revealed, revealResult='selected'
       const pageImages=registerPageImages(ipcMain,()=>win.webContents,()=>destination,(name,bytes)=>history.add(name,true,bytes),
-        (dir,names)=>{revealed={dir,names:[...names].sort()}; return revealResult})
+        (dir,names)=>{revealed={dir,names:[...names].sort()}; return revealResult},
+        path.join(root.endsWith('.asar')?path.dirname(root):root,'bin',process.platform==='darwin' && !root.endsWith('.asar')?'mac-arm64':'',
+          process.platform==='win32'?'ffmpeg.exe':'ffmpeg'))
       const folderOpened=new Promise(resolve=>ipcMain.handle('open-folder',()=>{resolve(); return true}))
       const page = code=>win.webContents.executeJavaScript(code,true)
       const click = selector=>page('document.querySelector('+JSON.stringify(selector)+').click()')
@@ -225,6 +229,14 @@ if (!process.versions.electron) {
       assert.match(await page('document.querySelector('+JSON.stringify(group('all'))+').innerText'),/All/)
       assert.deepEqual(await counts(),mixedCounts)
       await saveMixed(group('all'),['cover (2).png','second (1).png','photo (1).jpg','mark (2).svg','tile.webp'],'en')
+      await search(address+'/broken-image')
+      await wait('document.querySelector("#image-formats button[data-format=png]")?.dataset.count==="2"')
+      const beforeBad=history.page().totals.ok
+      await click(group('png'))
+      await wait('document.querySelector("#image-status").textContent.includes("Failed · 1")')
+      assert.match(await page('document.querySelector("#image-status").textContent'),/Saved · 1/)
+      assert.equal(fs.existsSync(path.join(folder,'broken.png')),false)
+      assert.equal(history.page().totals.ok,beforeBad+1)
       const savedFiles = sortedFolder(), savedHistory = history.page()
       await clearResults()
       await click('[data-screen=history]')
