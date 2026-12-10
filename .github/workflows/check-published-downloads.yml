@@ -1,0 +1,33 @@
+name: Check public release downloads
+on:
+  push:
+    branches: [ci/check-downloads-v2.1.0]
+permissions: {}
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the published installers without credentials
+        shell: python
+        run: |
+          import hashlib
+          import json
+          import urllib.request
+
+          url = "https://api.github.com/repos/studkrug/Downloadash/releases/tags/v2.1.0"
+          with urllib.request.urlopen(url, timeout=30) as response:
+              release = json.load(response)
+          assert not release["draft"] and not release["prerelease"]
+          assets = {a["name"]: a for a in release["assets"]}
+          for name in ["Downloadash-Setup-2.1.0.exe", "Downloadash-2.1.0-mac-arm64.dmg", "latest.yml", "Downloadash-Setup-2.1.0.exe.blockmap"]:
+              asset = assets[name]
+              digest = hashlib.sha256()
+              count = 0
+              with urllib.request.urlopen(asset["browser_download_url"], timeout=120) as response:
+                  assert response.status == 200
+                  while chunk := response.read(1024 * 1024):
+                      digest.update(chunk)
+                      count += len(chunk)
+              assert count == asset["size"] and "sha256:" + digest.hexdigest() == asset["digest"]
+              print(name, count, digest.hexdigest(), flush=True)
