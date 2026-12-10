@@ -27,8 +27,9 @@ def fetch(url, file):
     with urllib.request.urlopen(request, timeout=180) as src, file.open("xb") as dst:
         shutil.copyfileobj(src, dst)
 
-def unpack(tool, archive, dest, *members):
-    result = subprocess.run([tool, "e", str(archive), "-y", "-o" + str(dest), *members])
+def unpack(tool, archive, dest, *members, archive_type=None):
+    options = ["-t" + archive_type] if archive_type else []
+    result = subprocess.run([tool, "e", *options, str(archive), "-y", "-o" + str(dest), *members])
     # Some 7-Zip versions warn about the NSIS executable prefix.
     if result.returncode not in (0, 1):
         result.check_returncode()
@@ -50,7 +51,9 @@ def main():
             fetch(PREVIOUS, installer)
         if digest(installer) != INSTALLER_SHA:
             raise ValueError("Previous installer SHA-256 mismatch")
-        unpack(args.sevenzip, installer, stage, *("resources/bin/" + n for n in HASHES if n != "ffprobe.exe"))
+        # Read the embedded 7z payload directly, even when 7-Zip recognizes the outer NSIS installer.
+        members = ["resources/bin/" + n for n in HASHES if n != "ffprobe.exe"]
+        unpack(args.sevenzip, installer, stage, *members, archive_type="7z")
         if args.probe:
             shutil.copyfile(args.probe, stage / "ffprobe.exe")
         else:
