@@ -24,7 +24,7 @@ function supportsAvif(info) {
   return avifEncoder==='libaom-av1' || (!info.alpha && info.video?.width>=64 && info.video?.height>=64)
 }
 const inputOptions = ['-protocol_whitelist','file','-format_whitelist',
-  'mov,matroska,avi,flv,live_flv,ogg,mpegts,mpeg,mpegvideo,asf,mp3,aac,flac,wav,aiff,caf,image2,jpeg_pipe,png_pipe,webp_pipe,tiff_pipe,bmp_pipe,gif,apng,ico']
+  'mov,matroska,avi,flv,live_flv,ogg,mpegts,mpeg,mpegvideo,asf,mp3,aac,flac,wav,aiff,caf,image2,jpeg_pipe,png_pipe,webp_pipe,webp_anim,tiff_pipe,bmp_pipe,gif,apng,ico']
 function kindOf(file) {
   const ext = path.extname(file).slice(1).toLowerCase()
   return Object.keys(inputs).find(kind=>inputs[kind].includes(ext))

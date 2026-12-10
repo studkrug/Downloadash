@@ -183,7 +183,9 @@ test('convert completed cards, saved images and persistent downloads with real m
     await conversion(motion,'jpg',{first:true})
     const webp=path.join(root,'animated.webp')
     generate('-i',animated,'-c:v','libwebp_anim',webp)
-    const webpMotion=(await handle('drop',[webp])).items[0]
+    const importedWebp=await handle('drop',[webp])
+    assert.deepEqual(importedWebp.issues,[])
+    const webpMotion=importedWebp.items[0]
     assert.equal(webpMotion.frames,true)
     await conversion(webpMotion,'png',{first:true})
     const running=handle('start',[{id:card.items[0].id,target:'webm'},{id:jpeg.id,target:'png'}])

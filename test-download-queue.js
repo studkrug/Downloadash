@@ -287,7 +287,7 @@ test('switching from the public page merges the extractor from its start and wai
 
 for (const action of ['cancel', 'exit', 'save', 'collision', 'directory conflict', 'changed file ID', 'hard-link', 'replacement']) {
   test('atomic audio publication on disk: '+action, async t => {
-    const temp = fs.realpathSync(require('node:os').tmpdir())
+    const temp = await fs.promises.realpath(require('node:os').tmpdir())
     const directory = fs.mkdtempSync(path.join(temp,'downloadash-publish-'))
     t.after(() => {
       assert.equal(path.dirname(fs.realpathSync(directory)),temp)
