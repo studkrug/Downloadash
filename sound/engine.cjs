@@ -17,24 +17,35 @@ const free=async(dir,n)=>{
  const s=await fs.statfs(dir).catch(()=>null)
  if(s&&s.bavail*s.bsize<n+32e6)fail('space')
 }
-function command(binary,args,{cwd,signal,line,timeout,background=false}={}){
+function command(binary,args,{cwd,signal,line,timeout,firstStepMs,background=false}={}){
  return new Promise((resolve,reject)=>{
   signal?.throwIfAborted()
   const child=spawn(binary,args,{cwd,windowsHide:true,stdio:['ignore','pipe','pipe']})
   if(background&&child.pid)try{os.setPriority(child.pid,os.constants.priority.PRIORITY_BELOW_NORMAL)}catch{}
   let errors='',timed=false
   const stop=()=>child.kill('SIGKILL')
-  const timer=timeout&&setTimeout(()=>{timed=true;stop()},timeout)
+  let timer
+  const arm=ms=>{
+   clearTimeout(timer)
+   if(ms)timer=setTimeout(()=>{timed=true;stop()},ms)
+  }
+  arm(timeout)
   signal?.addEventListener('abort',stop,{once:true})
   const lines=createInterface({input:child.stdout})
-  lines.on('line',s=>line?.(s))
+  lines.on('line',s=>{
+   if(firstStepMs){
+    if(s==='ready'||/^step 1 /.test(s))arm(firstStepMs)
+    if(/^step 2 /.test(s))arm(0)
+   }
+   line?.(s)
+  })
   child.stderr.setEncoding('utf8')
   child.stderr.on('data',s=>{errors=(errors+s).slice(-4096)})
   child.once('error',()=>reject(Error('tool')))
   child.once('close',code=>{
    clearTimeout(timer);signal?.removeEventListener('abort',stop)
    if(signal?.aborted)return reject(Error('cancel'))
-   if(timed||code!==0)return reject(Error(/no space left|storage|disk full/i.test(errors)?'space':timed?'timeout':'engine'))
+   if(timed||code!==0)return reject(Error(timed?'timeout':/no space left|storage|disk full/i.test(errors)?'space':'engine'))
    resolve()
   })
  })
@@ -71,12 +82,15 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
    await fs.rm(path.join(work,d.name),{recursive:true,force:true,maxRetries:2}).catch(()=>{})
  })()
  const runtimes=win?[path.join(bin,'sound-gpu'),gpuCache]:[cpu]
- async function valid(file,hash,signal){
+ async function valid(file,hash,signal,cacheLibrary=false){
   try{
    const before=await stamp(file)
-   if(verified.get(file)===hash+before)return true
+   // Model files can be replaced in the same filesystem timestamp tick.
+   // Always verify their contents before they reach the native worker.
+   if(cacheLibrary&&verified.get(file)===hash+before)return true
    if(await fileDigest(file,signal)!==hash||before!==await stamp(file))return false
-   verified.set(file,hash+before);return true
+   if(cacheLibrary)verified.set(file,hash+before)
+   return true
   }catch{signal?.throwIfAborted();return false}
  }
  async function trustedGPU(dir,signal){
@@ -85,10 +99,18 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
   const expected=new Map(packages.flatMap(p=>Object.entries(p.files).map(([f,h])=>[path.basename(f),h])))
   const content=await fs.readdir(dir,{withFileTypes:true})
   if(content.some(f=>!f.isFile()||!expected.has(f.name)))return false
-  for(const [f,h] of expected)if(!await valid(path.join(dir,f),h,signal))return false
+  for(const [f,h] of expected)if(!await valid(path.join(dir,f),h,signal,true))return false
   return true
  }
+ const cooled=new Set()
+ const slowFile=mode=>path.join(cache,'coreml-'+os.release()+'-'+models[mode].hash+'.slow')
+ async function slow(mode){
+  if(process.platform!=='darwin')return false
+  const mark=await fs.stat(slowFile(mode)).catch(()=>null)
+  return cooled.has(mode)||!!(mark&&Date.now()-mark.mtimeMs<24*3600*1000)
+ }
  async function accelerated(mode,signal){
+  if(await slow(mode))return null
   for(const dir of runtimes){
    if(!await trustedGPU(dir,signal))continue
    try{
@@ -103,7 +125,7 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
   if(!await exists(exe))fail('tool')
   const nvidia=win&&await exists(path.join(process.env.SystemRoot,'System32','nvcuda.dll'))
   const acceleratedMusic=!!await accelerated('kim',signal)
-  const acceleratedSpeech=acceleratedMusic||!!await accelerated('bandit',signal)
+  const acceleratedSpeech=(win&&acceleratedMusic)||!!await accelerated('bandit',signal)
   const installed=win&&await Promise.all(runtimes.map(d=>exists(path.join(d,'onnxruntime_providers_cuda.dll'))))
   return {music:acceleratedMusic,speech:acceleratedSpeech,offer:!!nvidia&&!installed.some(Boolean),
     packBytes:packages.reduce((n,r)=>n+r.bytes,0)}
@@ -193,7 +215,10 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
     let start=0
     const device=gpu?'gpu':'cpu'
     emit({stage:'load',device})
-    await command(exe,[gpu||cpu,mode,device,model],{signal,cwd:stage,background:true,line:s=>{
+    // Core ML can initialize successfully but execute this graph much slower than CPU.
+    // Bound initial compilation and the first two blocks, never the track duration.
+    const guard=gpu&&process.platform==='darwin'?{timeout:25000,firstStepMs:10000}:{}
+    await command(exe,[gpu||cpu,mode,device,model],{signal,cwd:stage,background:true,...guard,line:s=>{
      if(s==='ready'){start=Date.now();emit({stage:'active',device,percent:0})}
      const step=/^step (\d+) (\d+)$/.exec(s)
      if(!step)return
@@ -204,6 +229,13 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
    }
    try{await run()}catch(error){
     if(!gpu||signal.aborted||error.message==='space')throw error
+    if(process.platform==='darwin'){
+     cooled.add(mode)
+     await fs.writeFile(slowFile(mode),'slow',{flag:'wx'}).catch(async e=>{
+      if(e.code==='EEXIST')await fs.utimes(slowFile(mode),new Date(),new Date()).catch(()=>{})
+     })
+     emit({stage:'fallback',reason:error.message})
+    }
     gpu=null;await run()
    }
    if((await fs.stat(voice)).size!==samples*8)fail('length')
@@ -269,4 +301,4 @@ function createEngine({bin,cache,ffmpeg,ffprobe,notify}){
  }
  return {capabilities,installGPU,locate,prepare,separate,read,save}
 }
-module.exports={createEngine,models}
+module.exports={createEngine,models,command}

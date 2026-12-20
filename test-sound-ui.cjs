@@ -107,6 +107,11 @@ if(!process.versions.electron){
    await snap('ready')
    const status=await js("document.querySelector('.snd-mixer small').innerText")
    console.log('Song',status)
+   if(release&&process.platform==='darwin'&&cap.music&&status.includes('Процессор')){
+    const next=await js("window.downloadash.invoke('sound','status')")
+    assert.equal(next.data.music,false,'Slow Core ML must not be reselected')
+    console.log('Slow Core ML rejected, CPU output checked and fallback selection persisted')
+   }
    assert.match(status,release?/Видеокарта|Core ML|Процессор/:mode==='gpu'?/Видеокарта|Core ML/:/Процессор/)
    // A hosted runner need not have hardware audio output. Use the real Web Audio
    // graph with a silent sink and check progress past a 2-second buffer boundary.

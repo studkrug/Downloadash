@@ -159,6 +159,11 @@ const soundUI=(()=>{
   if(m.stage==='model'||m.stage==='pack')return note(tr('Загружаем модуль · ','Downloading module · ')+m.percent+'%')
   const f=m.key&&!m.id?results().find(r=>r.key===m.key):queue.get(m.id)
   if(!f)return
+  if(m.stage==='fallback'){
+   if(cap&&['kim','bandit'].includes(f.mode))cap[kind]=false
+   f.fallback=true
+   return note(tr('Ускорение не подошло для этой записи. Продолжаем на процессоре с тем же качеством.','Acceleration was unsuitable for this track. Continuing on the CPU at the same quality.'))
+  }
   if(m.stage==='ready')Object.assign(f,m,{levels:[100,100],mute:[false,false],solo:-1,saved:false})
   else if(m.stage==='save')return note(tr('Сохраняем ','Saving ')+f.name)
   else if(m.stage==='published'){f.output=m.output;f.outputName=m.name;return}
@@ -172,7 +177,7 @@ const soundUI=(()=>{
    if(!bar.hidden)bar.value=m.percent
    if(m.stage==='decode')row.scrollIntoView({block:'nearest'})
   }
-  if(m.stage==='load'&&message)note('')
+  if(m.stage==='load'&&message&&!f.fallback)note('')
  })
 
  function mixer(f){
