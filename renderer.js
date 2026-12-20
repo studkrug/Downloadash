@@ -110,6 +110,7 @@ const T = {
     'status-busy':'Уже идёт скачивание.','preparing':'Подготовка...','merging':'Объединение...','queue-of':' из ',
     'update-checking':'Проверяем обновления…','update-downloading':'Загружается обновление…',
     'update-ready':'Обновление готово. Нажмите, чтобы установить.','update-failed':'Обновление недоступно. Нажмите, чтобы повторить.',
+    'update-mac-ready':'Новая версия Downloadash · Скачать DMG',
   },
   en: {
     'resolution-label':'Video resolution','quality-auto':'Auto','quality-up-to':'Up to','quality-original':'Original',
@@ -217,10 +218,13 @@ const T = {
     'status-busy':'Download already in progress.','preparing':'Preparing...','merging':'Merging...','queue-of':' of ',
     'update-checking':'Checking for updates…','update-downloading':'Downloading update…',
     'update-ready':'Update ready. Click to install.','update-failed':'Update unavailable. Click to retry.',
+    'update-mac-ready':'New version of Downloadash · Download DMG',
   }
 }
 let lang = 'ru'
 function t(key){ return (T[lang] && T[lang][key]) || T.ru[key] || key }
+Object.assign(T.ru,{'title-sound':'Разделение звука','to-sound':'Разделить звук'})
+Object.assign(T.en,{'title-sound':'Audio separation','to-sound':'Separate audio'})
 
 function applyLang(){
   document.dispatchEvent(new Event('downloadash-language'))
@@ -264,6 +268,7 @@ function applyLang(){
 
 // ─── Роутер экранов ────────────────────────────────────────────────────────
 function showScreen(name){
+  document.dispatchEvent(new CustomEvent('downloadash-navigation',{detail:name}))
   if(name!=='home') youtubeSearch.close(false)
   if(name==='images') document.dispatchEvent(new Event('downloadash-images-open'))
   if(name==='history') loadHistory()
@@ -619,6 +624,7 @@ function addCard(url, title=''){
     setRowState(entry,entry.state)
   }
   get('.send-converter').onclick=()=>converterUI.open('card',entry.itemId)
+  get('.send-sound').onclick=()=>soundUI.open(entry.itemId)
   get('.file-grip').ondragstart=dragFile
   get('.drag-handle').ondragstart=dragFile
   entry.slot.onclick=async()=>{
@@ -667,6 +673,7 @@ function setRowState(entry,state){
   }
   find('.drag-handle').hidden=!draggable
   find('.send-converter').hidden=!draggable
+  find('.send-sound').hidden=!draggable
   const size=entry.bytes && done?displaySize(entry.bytes):''
   const waiting=state==='retry-wait'
   const stateLabel=done?entry.extension?.toUpperCase():waiting?retryLabel(entry):state==='active'?activeLabel(entry):t(rowStates[state])
@@ -1055,12 +1062,12 @@ let updateStatus='idle'
 function renderUpdateStatus(){
   updateBanner.hidden=updateStatus==='idle'
   updateBanner.textContent=updateBanner.hidden?'':t('update-'+updateStatus)
-  updateBanner.disabled=updateStatus!=='failed' && updateStatus!=='ready'
+  updateBanner.disabled=!['failed','ready','mac-ready'].includes(updateStatus)
 }
 desktop.on('update-status', (_event,status)=>{ updateStatus=status; renderUpdateStatus() })
 updateBanner.onclick=()=>{
   if(updateStatus==='failed') desktop.send('retry-update')
-  if(updateStatus==='ready') desktop.send('install-update')
+  if(updateStatus==='ready'||updateStatus==='mac-ready') desktop.send('install-update')
 }
 window.addEventListener('online',()=>{ if(updateStatus==='failed') desktop.send('retry-update') })
 

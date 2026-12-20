@@ -1,13 +1,16 @@
 {
   "name": "downloadash",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Downloadash video and audio downloader",
   "author": "studkrug",
   "main": "startup.cjs",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win nsis --x64 --publish never",
-    "build:dir": "electron-builder --win --dir --x64 --publish never",
+    "prepare:sound": "python scripts/prepare-sound.py",
+    "test:sound": "node --test test-sound.cjs test-mac-update.cjs",
+    "test:sound:win": "node test-sound-ui.cjs dist/release/win-unpacked/resources/app.asar dist/release/win-unpacked/resources/bin release",
+    "build": "npm run prepare:sound && npm run test:sound && electron-builder --win nsis --x64 --publish never && npm run test:sound:win",
+    "build:dir": "npm run prepare:sound && electron-builder --win --dir --x64 --publish never",
     "build:mac": "bash scripts/build-mac.sh",
     "publish": "electron-builder --publish always",
     "version:patch": "node -e \"const p=require('./package.json');const v=p.version.split('.');v[2]=parseInt(v[2])+1;p.version=v.join('.');require('fs').writeFileSync('./package.json',JSON.stringify(p,null,2));console.log('Version:',p.version)\""
@@ -40,6 +43,7 @@
     },
     "files": [
       "main.js",
+      "mac-update.cjs",
       "collect-page-images.cjs",
       "page-image-files.cjs",
       "page-images.cjs",
@@ -53,6 +57,10 @@
       "converter-ui.js",
       "converter-preview.js",
       "converter.css",
+      "sound/*.js",
+      "sound/*.cjs",
+      "sound/*.css",
+      "sound/*.json",
       "history.cjs",
       "file-identity.cjs",
       "startup.cjs",
@@ -81,6 +89,10 @@
       "legal/*.md"
     ],
     "extraResources": [
+      {
+        "from": "bin/sound",
+        "to": "bin/sound"
+      },
       {
         "from": "scripts/reveal-images.mjs",
         "to": "scripts/reveal-images.mjs"

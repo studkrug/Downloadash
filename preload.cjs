@@ -12,6 +12,8 @@ const documents = new Map([['license','LICENSE.md'],['disclaimer','DISCLAIMER.md
 for (const query of ['scan-page-images','clear-page-images','preview-page-image','save-page-images','reveal-saved-images']) queries.add(query)
 for (const action of ['card','batch','browse','folder','library','pick','locate','start','cancel','reveal','preview','preview-close']) queries.add('converter-'+action)
 events.add('converter-progress')
+events.add('sound-progress')
+queries.add('sound')
 events.add('page-images-progress')
 queries.add('youtube-search')
 queries.add('get-onboarding-done')

@@ -1,0 +1,32 @@
+{
+  "kim": {
+    "file": "mel-roformer.fp16.onnx",
+    "hash": "adcbbb826f12453fbb86652b503242d565a9c81cdef1bca2fe0e54752eba91ef",
+    "bytes": 464050097,
+    "url": "https://huggingface.co/audiojs/mel-roformer/resolve/c1aba02c00a0bee852d6754fe6ede8164f90a4b3/mel-roformer.fp16.onnx"
+  },
+  "small": {
+    "file": "scnet.int8.onnx",
+    "hash": "98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845",
+    "bytes": 12900277,
+    "url": "https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx"
+  },
+  "large": {
+    "file": "scnet-large.int8.onnx",
+    "hash": "b2dc586a1e0e6c0afe4915e9057ea29111397b7bbf589edc3d85de91de79cd72",
+    "bytes": 45082486,
+    "url": "https://huggingface.co/audiojs/scnet-large/resolve/95f22d9e68f6cab78aef358f1a0de248d4edf805/scnet-large.int8.onnx"
+  },
+  "mrx": {
+    "file": "mrx.int8.onnx",
+    "hash": "d876c92d224f5d8cd2207d528b23369da895a6de71fb24132416fcb16f9f8424",
+    "bytes": 31287081,
+    "url": "https://huggingface.co/audiojs/mrx/resolve/dedc823a0bea2ed085d19e8b7f32589d35169ee8/mrx.int8.onnx"
+  },
+  "bandit": {
+    "file": "bandit-v2-multi.onnx",
+    "hash": "319b6293f007e27b43026953ef80d88bb000cf52bbc5ffc382683c97445171e4",
+    "bytes": 149188142,
+    "url": "https://github.com/xuankhanh/MediaDownloader/releases/download/separator-models-v1/bandit-v2-multi.onnx"
+  }
+}

@@ -37,7 +37,8 @@ function registerConverter({ipcMain,window,dialog,shell,history,downloadDir,comp
     if(cached?.stamp===stamp) return cached.public
     const id=randomUUID()
     const entry={id,name:path.basename(file),kind,bytes:Number(stat.size),frames:info.multi,tracks:info.extra,
-      alpha:info.alpha,avif:supportsAvif(info),audio:!!info.audio}
+      alpha:info.alpha,avif:supportsAvif(info),audio:!!info.audio,duration:info.duration,
+      audioStreams:info.audios.map(a=>({index:a.index,channels:a.channels,language:a.tags?.language,title:a.tags?.title}))}
     files.set(id,{path:file,kind,stamp,info,public:entry}); byPath.set(file,id)
     return entry
   }
@@ -65,8 +66,9 @@ function registerConverter({ipcMain,window,dialog,shell,history,downloadDir,comp
     const sources=pageImages.batchFiles(id)
     return sources.length?selectDownloads(sources):{items:[],issues:[{code:'missing'}]}
   })
-  handle('browse',async()=>{
-    const choice=await dialog.showOpenDialog(window(),{properties:['openFile','multiSelections'],filters,defaultPath:downloadDir()})
+  handle('browse',async mode=>{
+    const filter=mode==='sound'?[{name:'Audio / Video',extensions:[...inputs.audio,...inputs.video]}]:filters
+    const choice=await dialog.showOpenDialog(window(),{properties:['openFile','multiSelections'],filters:filter,defaultPath:downloadDir()})
     return describe(choice.canceled?[]:choice.filePaths)
   })
   handle('drop',paths=>Array.isArray(paths) && paths.length<=1000 && paths.every(p=>typeof p==='string' && path.isAbsolute(p))?describe(paths):{items:[],issues:[{code:'format'}]})
@@ -79,7 +81,7 @@ function registerConverter({ipcMain,window,dialog,shell,history,downloadDir,comp
     return destination
   })
   handle('library',({before,kind='',query=''}={})=>{
-    if(!Object.hasOwn(inputs,kind)) kind=''
+    if(kind!=='sound'&&!Object.hasOwn(inputs,kind)) kind=''
     const page=history().sources(Number.isSafeInteger(before)?before:Number.MAX_SAFE_INTEGER,kind,String(query).slice(0,256))
     return {...page,items:page.items.map(({id,name,bytes,finished,kind,file,digest})=>({id,name:file?path.basename(file):name,bytes,finished,kind:kind||kindOf(name),linked:!!digest}))}
   })
@@ -249,6 +251,13 @@ function registerConverter({ipcMain,window,dialog,shell,history,downloadDir,comp
     shell.showItemInFolder(file); return true
   })
   return {
+    async soundSource(id,stream,signal){
+      const file=files.get(id)
+      if(!file||file.kind==='image'||!file.info.audios.some(a=>a.index===stream))throw Error('noaudio')
+      if(fingerprint(await statFile(file.path))!==file.stamp)throw Error('different')
+      if(file.digest&&await fileDigest(file.path,signal)!==file.digest)throw Error('different')
+      return {...file,stream}
+    },
     busy:()=>!!active,
     stop(){active?.controller.abort();return active?.finished},
     dispose(){lifetime.abort();lifetime=new AbortController();active?.controller.abort();thumbnails.clear();digests.clear();files.clear();byPath.clear();results.clear();destination=null}

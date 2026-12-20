@@ -35,3 +35,51 @@ Downloadash не модифицирует исходный код перечис
 
 ## Значок TikTok
 Монохромный контур из коллекции [Simple Icons](https://github.com/simple-icons/simple-icons/blob/14.0.0/icons/tiktok.svg). Товарный знак принадлежит его владельцу.
+
+## Разделение звука
+
+ONNX Runtime 1.24.4. Copyright (c) Microsoft Corporation. MIT.
+https://github.com/microsoft/onnxruntime/tree/v1.24.4
+Лицензия и уведомления о зависимостях поставляются в resources/bin/sound.
+
+SCNet и SCNet-large. Copyright (c) 2024 starrytong. MIT. Авторы сети — Tong и соавторы. Подтверждение условий для весов и экспорта в ONNX
+https://github.com/starrytong/SCNet/issues/35
+https://huggingface.co/audiojs/scnet
+https://huggingface.co/audiojs/scnet-large
+
+Mel-Band RoFormer. Веса Kimberley Jensen. MIT. Архитектура Wang и соавторов, реализация Phil Wang и Roman Solovyev. Конвертация в ONNX и упаковка параметров для перечисленных музыкальных моделей — audiojs.
+https://huggingface.co/KimberleyJSN/melbandroformer
+https://huggingface.co/audiojs/mel-roformer
+
+MRX. Copyright (c) 2023 Mitsubishi Electric Research Laboratories (MERL). MIT. Экспорт — audiojs.
+https://github.com/merlresearch/cocktail-fork-separation
+https://huggingface.co/audiojs/mrx
+
+BandIt v2 Multi, Karn N. Watcharasupat, Chih-Wei Wu, Iroro Orife. Веса и их преобразование в формат ONNX распространяются под Creative Commons Attribution-ShareAlike 4.0 International. Исходная реализация Apache-2.0. Файл checkpoint-multi конвертирован в ONNX проектом MediaDownloader без изменения весов. Downloadash использует этот экспорт без дополнительной модификации.
+https://zenodo.org/records/12701995
+https://github.com/xuankhanh/MediaDownloader/releases/tag/separator-models-v1
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Опциональные компоненты NVIDIA CUDA и cuDNN для Windows загружаются из дистрибутивов NVIDIA на PyPI. Действуют лицензии NVIDIA.
+https://docs.nvidia.com/cuda/eula/index.html
+https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

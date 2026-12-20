@@ -59,9 +59,15 @@ const converter = require('./converter-ipc.cjs').registerConverter({
     return file && {file,name:path.basename(file),digest:completedByOwner.get(owner)?.get(id)?.digest}
   }, pageImages, ffmpeg:FFMPEG, ffprobe:path.join(binDir,IS_MAC?'ffprobe':'ffprobe.exe')
 })
+const sound=require('./sound/ipc.cjs').registerSound({
+  ipcMain,window:()=>mainWindow,dialog,app,shell,converter,bin:binDir,ffmpeg:FFMPEG,
+  ffprobe:path.join(binDir,IS_MAC?'ffprobe':'ffprobe.exe'),downloadDir:()=>settings.downloadPath
+})
 let exitPromptOpen = false
 let exitAfterQueue = null
 let updateStatus = 'idle'
+let macDownloadURL = null
+let macCheckPending = false
 
 // A scan has its own hidden browser window. A second launch should focus the app.
 exports.focusMainWindow = () => {
@@ -99,9 +105,9 @@ function createWindow() {
   const owner = win.webContents
   let waitingToClose = false
   owner.once('destroyed', () => { cancelLinkPreviews(owner); cancelYouTubeSearch() })
-  owner.on('render-process-gone', () => { cancelLinkPreviews(owner); cancelYouTubeSearch(); pageImages.dispose(); converter.dispose() })
+  owner.on('render-process-gone', () => { cancelLinkPreviews(owner); cancelYouTubeSearch(); pageImages.dispose(); converter.dispose();sound.dispose() })
   mainWindow.on('close', event => {
-    if (isDownloading || converter.busy()) {
+    if (isDownloading || converter.busy() || sound.busy() || sound.hasResults()) {
       event.preventDefault()
       confirmQueueExit(() => win.close())
       return
@@ -110,6 +116,7 @@ function createWindow() {
     cancelLinkPreviews(owner)
     cancelYouTubeSearch()
     const pending = [...stoppingPreviews,...searchJobs]
+    if(sound.hasCache())pending.push(sound.dispose())
     const imageSave = pageImages.stopSaving()
     if (imageSave) pending.push(imageSave)
     if (pending.length) {
@@ -120,26 +127,28 @@ function createWindow() {
       }
     }
   })
-  mainWindow.on('closed', () => { pageImages.dispose(); converter.dispose(); mainWindow = null })
+  mainWindow.on('closed', () => { pageImages.dispose(); converter.dispose(); sound.dispose();mainWindow = null })
   mainWindow.loadFile(path.join(app.getAppPath(), 'index.html'))
   if (!IS_MAC) mainWindow.setMenu(null)
 }
 
 async function confirmQueueExit(exit) {
   if (exitPromptOpen || exitAfterQueue) return
-  if (!isDownloading && !converter.busy()) return exit()
+  const withAudio=sound.busy()||sound.hasResults()
+  if (!isDownloading && !converter.busy() && !withAudio) return exit()
   exitPromptOpen = true
   try {
     const english = settings.lang === 'en'
     const { response } = await dialog.showMessageBox(mainWindow, {
       type: 'warning', title: 'Downloadash',
-      message: converter.busy() ? (english ? 'Stop active tasks and exit?' : 'Остановить текущие задачи и выйти?') : english ? 'Stop downloading and exit?' : 'Остановить загрузку и выйти?',
-      detail: converter.busy() ? (english ? 'Unfinished conversions will be cancelled.' : 'Незавершённые конвертации будут отменены.') : english ? 'The current download will stop. Remaining items will be removed from the queue.'
+      message: withAudio?(english?'Close Downloadash?':'Закрыть Downloadash?'):converter.busy() ? (english ? 'Stop active tasks and exit?' : 'Остановить текущие задачи и выйти?') : english ? 'Stop downloading and exit?' : 'Остановить загрузку и выйти?',
+      detail: withAudio?(english?'Active tasks will stop. Unsaved tracks will be removed.':'Активные задачи остановятся. Несохранённые дорожки будут удалены.'):converter.busy() ? (english ? 'Unfinished conversions will be cancelled.' : 'Незавершённые конвертации будут отменены.') : english ? 'The current download will stop. Remaining items will be removed from the queue.'
         : 'Текущая загрузка остановится. Оставшиеся ссылки будут удалены из очереди.',
-      buttons: converter.busy() ? (english ? ['Continue','Stop and exit'] : ['Продолжить','Остановить и выйти']) : english ? ['Continue downloading', 'Stop and exit'] : ['Продолжить загрузку', 'Остановить и выйти'],
+      buttons: withAudio?(english?['Back','Close']:['Назад','Закрыть']):converter.busy() ? (english ? ['Continue','Stop and exit'] : ['Продолжить','Остановить и выйти']) : english ? ['Continue downloading', 'Stop and exit'] : ['Продолжить загрузку', 'Остановить и выйти'],
       defaultId: 0, cancelId: 0, noLink: true
     })
     if (response !== 1) return
+    if(withAudio)await sound.dispose()
     await converter.stop()
     if (!isDownloading) return exit()
     exitAfterQueue = exit
@@ -182,7 +191,10 @@ app.whenReady().then(async () => {
 
   createWindow()
 
-  if (!IS_DEV && fs.existsSync(path.join(RESOURCES, 'app-update.yml'))) {
+  if (!IS_DEV && IS_MAC) {
+    checkUpdate()
+    setInterval(checkUpdate, 12 * 60 * 60 * 1000).unref()
+  } else if (!IS_DEV && fs.existsSync(path.join(RESOURCES, 'app-update.yml'))) {
     autoUpdater.on('update-available', () => publishUpdateStatus('downloading'))
     autoUpdater.on('update-not-available', () => publishUpdateStatus('idle'))
     autoUpdater.on('update-downloaded', () => publishUpdateStatus('ready'))
@@ -197,6 +209,18 @@ function publishUpdateStatus(status) {
 }
 
 async function checkUpdate() {
+  if(IS_MAC) {
+    if(macCheckPending||IS_DEV)return
+    macCheckPending=true
+    try {
+      macDownloadURL=await require('./mac-update.cjs').checkMacUpdate(app.getVersion())
+      publishUpdateStatus(macDownloadURL?'mac-ready':'idle')
+    } catch {
+      // Avoid covering the offline editor with an error on every launch.
+      publishUpdateStatus(macDownloadURL?'mac-ready':'idle')
+    } finally {macCheckPending=false}
+    return
+  }
   publishUpdateStatus('checking')
   try {
     const result = await autoUpdater.checkForUpdates()
@@ -210,7 +234,13 @@ async function checkUpdate() {
 ipcMain.on('retry-update', () => {
   if (updateStatus === 'failed') checkUpdate()
 })
-ipcMain.on('install-update', () => {
+ipcMain.on('install-update', event => {
+  if(IS_MAC) {
+    if(macDownloadURL&&updateStatus==='mac-ready'&&mainWindow&&event.sender===mainWindow.webContents&&event.senderFrame===event.sender.mainFrame){
+      shell.openExternal(macDownloadURL).catch(()=>publishUpdateStatus('failed'))
+    }
+    return
+  }
   if (updateStatus === 'ready') confirmQueueExit(() => autoUpdater.quitAndInstall())
 })
 

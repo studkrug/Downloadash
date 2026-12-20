@@ -11,8 +11,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 tools = Path(sys.argv[1]).resolve()
-ffmpeg = tools / "ffmpeg"
-downloader = tools / "yt-dlp"
+ffmpeg = tools / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+downloader = tools / ("yt-dlp.exe" if sys.platform == "win32" else "yt-dlp")
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=10",

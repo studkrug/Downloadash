@@ -26,7 +26,7 @@ function openHistory(filename) {
     const source = db.prepare('SELECT d.*, f.file, f.kind, f.digest FROM downloads d LEFT JOIN download_files f USING(id) WHERE d.id=? AND d.success=1')
     const library = db.prepare(`SELECT d.id,d.name,d.bytes,d.finished,f.kind,f.file,f.digest FROM downloads d
       LEFT JOIN download_files f USING(id) WHERE d.success=1 AND d.id < ?
-      AND (?='' OR coalesce(f.kind,file_kind(d.name))=?)
+      AND (?='' OR coalesce(f.kind,file_kind(d.name))=? OR (?='sound' AND coalesce(f.kind,file_kind(d.name)) IN ('video','audio')))
       AND (instr(fold(d.name),fold(?))>0 OR instr(fold(f.file),fold(?))>0)
       ORDER BY d.id DESC LIMIT 51`)
     return {
@@ -42,7 +42,7 @@ function openHistory(filename) {
       source(id) { return source.get(id) },
       bindFile(id,file,kind,digest) { bind.run(id,file,kind,digest) },
       sources(before,kind,query) {
-        const items=library.all(before,kind,kind,query,query)
+        const items=library.all(before,kind,kind,kind,query,query)
         const more=items.length>50
         if (more) items.pop()
         return {items,more}

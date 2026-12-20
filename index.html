@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="page-images.css">
   <link rel="stylesheet" href="converter.css">
+  <link rel="stylesheet" href="sound/ui.css">
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -51,6 +52,7 @@
         <button class="rail-btn active" data-screen="home" aria-current="page"><svg aria-hidden="true"><use href="#i-film"/></svg><span data-i18n="title-downloads">Видео и аудио</span></button>
         <button class="rail-btn" data-screen="images"><svg aria-hidden="true"><use href="#i-images"/></svg><span data-i18n="title-images">Изображения</span></button>
         <button class="rail-btn" data-screen="converter"><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="title-converter">Конвертер</span></button>
+        <button class="rail-btn" data-screen="sound"><svg aria-hidden="true"><use href="#i-audio"/></svg><span data-i18n="title-sound">Разделение звука</span></button>
         <button class="rail-btn" data-screen="history"><svg aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="title-history">История</span></button>
         <button class="rail-btn" data-screen="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="title-settings">Настройки</span></button>
         <button class="rail-btn rail-about" data-screen="about"><svg aria-hidden="true"><use href="#i-info"/></svg><span data-i18n="title-about">О программе</span></button>
@@ -258,6 +260,7 @@
             <button class="cv-action" id="cv-start" disabled>Конвертировать</button>
           </div>
         </section>
+        <section class="screen" id="screen-sound" aria-labelledby="sound-title"></section>
         <section class="screen" id="screen-about">
           <div class="screen-title" data-i18n="title-about">О программе</div>
           <div class="platform-icons" id="pf-row"></div><div class="about-sub" data-i18n="about-sub">Сохраняйте видео и аудио из YouTube, TikTok, Instagram, Pinterest и ВКонтакте. В разделе «Изображения» можно выбрать и сохранить картинки с веб-страницы.</div>
@@ -339,6 +342,7 @@
         </div>
       </div>
       <div class="final-mode" hidden><span class="done-label"><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="row-done">Скачано</span></span>
+        <button class="text-action send-sound" hidden><svg aria-hidden="true"><use href="#i-audio"/></svg><span data-i18n="to-sound">Разделить звук</span></button>
         <span class="drag-handle"><svg aria-hidden="true"><use href="#i-grip"/></svg><span data-i18n="drag-file">Перетащить файл</span></span></div>
       <button class="cv-action send-converter" hidden><svg aria-hidden="true"><use href="#i-convert"/></svg><span data-i18n="cv-send">Конвертировать</span></button>
       <button class="qslot"></button>
@@ -353,6 +357,8 @@
   <script src="quick-tour.js"></script>
   <script src="converter-preview.js"></script>
   <script src="converter-ui.js"></script>
+  <script src="sound/player.js"></script>
+  <script src="sound/ui.js"></script>
   <script src="page-images-ui.js"></script>
 </body>
 </html>

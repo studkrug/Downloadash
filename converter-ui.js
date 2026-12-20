@@ -228,21 +228,27 @@ const converterUI=(()=>{
     } catch {if(gen===version){$('choices').textContent=t('cv-error');$('more').hidden=true}}
     finally {if(gen===version)$('more').disabled=false}
   }
-  $('library').onclick=()=>{selected.clear();$('query').value='';$('kind').value='';pickerCount();$('picker').showModal();$('query').focus();list()}
+  let audioReceiver=null
+  function library(receiver=null){
+    audioReceiver=receiver
+    selected.clear();$('query').value='';translate();$('kind').selectedIndex=0;pickerCount();$('picker').showModal();$('query').focus();list()
+  }
+  $('library').onclick=()=>library()
   $('close').onclick=()=>$('picker').close()
   $('picker').addEventListener('close',()=>{version++;clearTimeout(queryTimer);previews.forget($('choices'));$('choices').replaceChildren()})
   $('kind').onchange=()=>list();$('more').onclick=()=>list(true)
   $('query').oninput=()=>{version++;clearTimeout(queryTimer);queryTimer=setTimeout(()=>list(),150)}
-  $('add').onclick=()=>{const ids=[...selected];$('picker').close();collect(()=>call('pick',ids))}
+  $('add').onclick=()=>{const ids=[...selected],receive=audioReceiver||collect;$('picker').close();receive(()=>call('pick',ids))}
   function translate() {
     const kind=$('kind').value
-    $('kind').replaceChildren(...['','video','audio','image'].map(v=>new Option(t('cv-'+(v||'all')),v)))
-    $('kind').value=kind;$('kind').setAttribute('aria-label',t('cv-all'))
+    const filters=audioReceiver?['sound','video','audio']:['','video','audio','image']
+    $('kind').replaceChildren(...filters.map(v=>new Option(t('cv-'+(v&&v!=='sound'?v:'all')),v)))
+    $('kind').value=filters.includes(kind)?kind:filters[0];$('kind').setAttribute('aria-label',t('cv-all'))
     $('query').placeholder=t('cv-query');$('query').setAttribute('aria-label',t('cv-query'))
     $('close').setAttribute('aria-label',t('dismiss'))
     render();if($('picker').open)showChoices()
   }
   document.addEventListener('downloadash-language',translate);translate()
-  return {open}
+  return {open,library}
 })()
 

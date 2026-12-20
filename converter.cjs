@@ -69,7 +69,7 @@ function run(binary,args,{signal,progress,timeout=0,background=false,checkInput=
 async function probe(binary,file,kind,signal) {
   const args=['-v','error',...inputOptions]
   if (kind==='image') args.push('-count_packets','-read_intervals','%+#2')
-  args.push('-show_entries','format=duration:stream=index,codec_type,codec_name,width,height,pix_fmt,color_transfer,nb_frames,nb_read_packets,channels:stream_tags=title:stream_disposition=attached_pic','-of','json','-i',file)
+  args.push('-show_entries','format=duration:stream=index,codec_type,codec_name,width,height,pix_fmt,color_transfer,nb_frames,nb_read_packets,channels,sample_rate,duration,duration_ts,time_base:stream_tags=title,language:stream_disposition=attached_pic','-of','json','-i',file)
   const data=JSON.parse(await run(binary,args,{signal,timeout:20000}))
   const streams=data.streams||[]
   const videos=streams.filter(s=>s.codec_type==='video' && !s.disposition?.attached_pic)
@@ -82,7 +82,7 @@ async function probe(binary,file,kind,signal) {
   const multi=kind==='image' && (special.multi || Number(video.nb_frames)>1 || Number(video.nb_read_packets)>1 || video.codec_name==='apng')
   const alphaStream=kind==='image' && videos.find(s=>s.tags?.title?.toLowerCase()==='alpha' && /^gray/.test(s.pix_fmt))
   const alpha=!!special.webp?.alpha || !!alphaStream || /^(?:yuva|gbrap|rgba|bgra|argb|abgr|ya|pal8)/.test(video?.pix_fmt||'')
-  return {kind:mediaKind,video,audio,subtitles,alpha,alphaStream,webp:special.webp,duration:Number(data.format?.duration)||0,multi,
+  return {kind:mediaKind,video,audio,audios,subtitles,alpha,alphaStream,webp:special.webp,duration:Number(data.format?.duration)||0,multi,
     extra: kind!=='image' && (videos.length>1 || audios.length>1 || subtitles.length>0),
     hdr:['smpte2084','arib-std-b67'].includes(video?.color_transfer)}
 }
@@ -214,5 +214,5 @@ async function convert({ffmpeg,ffprobe,file,target,settings,folder,signal,progre
     return path.join(dir,name)
   } finally { await fs.rm(stage,{recursive:true,force:true}) }
 }
-module.exports={inputs,outputs,kindOf,supportsAvif,probe,convert,previewMedia}
+module.exports={inputs,outputs,kindOf,supportsAvif,probe,convert,previewMedia,inputOptions}
 

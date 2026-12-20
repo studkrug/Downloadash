@@ -6,7 +6,8 @@ module.exports = {
   directories: { output: 'dist/mac-test' },
   extraResources: [
     ...extraResources.filter(resource => ['plugins', 'scripts/publish-audio.mjs'].includes(resource.from)),
-    {from:'bin/mac-arm64', to:'bin', filter:tools}
+    {from:'bin/mac-arm64', to:'bin', filter:tools},
+    {from:'bin/mac-arm64/sound',to:'bin/sound'}
   ],
   publish: null,
   mac: {
@@ -16,6 +17,6 @@ module.exports = {
     identity: '-',
     hardenedRuntime: false,
     notarize: false,
-    binaries: tools.map(name => 'Contents/Resources/bin/' + name)
+    binaries: [...tools, 'sound/libonnxruntime.dylib','sound/separate'].map(name => 'Contents/Resources/bin/' + name)
   }
 }
